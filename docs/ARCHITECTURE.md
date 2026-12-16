@@ -16,19 +16,20 @@ Modern AI coding and security agent harnesses store session state in incompatibl
 2. **Cross-Harness Hub Tunneling ($A \to \text{Hub} \to A$):** When a session routes through a tunneling-capable hub (`pi`, `kilo`, `t3code`), native structures unsupported by the hub survive verbatim inside non-context `agent-session.envelope.v1` tunnel containers so round-tripping back to $A$ remains lossless (`fidelity_report.lossless = true`, `mode = "tunneled"`).
 3. **Single-Mode Bidirectional Delta Synchronization ($A \leftrightarrow B \leftrightarrow C$):** One unified state-synchronization model keeps multiple live harnesses synchronized across turn boundaries without rewriting any harness's already-emitted native history, while detecting destructive in-place history rewrites.
 4. **Declarative-First User Extensibility:** Third-party harnesses and custom payloads integrate through namespaced identifiers, Draft 2020-12 `$dynamicAnchor`/`$dynamicRef` schema composition, self-describing `extensions` maps, `HarnessExtensionManifest` descriptors, and declarative reversible mappings.
-5. **Multi-Surface Operation & Ecosystem Unification:** A strictly layered **Sans-I/O Portable Core** powers a headless command-line interface (CLI), an interactive terminal interface (TUI), a read-only-by-default Model Context Protocol (MCP) server, and in-process host runtimes across sibling ecosystem tools.
+5. **Library-First Multi-Surface Operation & Ecosystem Unification:** A strictly layered **Sans-I/O Portable Core** exposes a tiered **Programmatic Library (SDK)**—split cleanly into a zero-I/O Portable Sans-I/O Library and an injectable-port Native Host Library—that powers first-party CLI, TUI, and read-only-by-default MCP surfaces alongside external orchestrators, CI validators, IDE tooling, and sibling ecosystem runtimes.
 
 ---
 
 ## 2. System Context & Cross-Repository Ecosystem Architecture
 
-`ExaDev/agent-session` acts as the canonical session data plane and schema hub connecting declarative mapping, three-valued predicate logic, lifecycle hook orchestration, permission governance, inter-agent messaging, identity isolation, and public IDE schema discovery.
+`ExaDev/agent-session` acts as the canonical session data plane, programmatic library facade, and schema hub connecting declarative mapping, three-valued predicate logic, lifecycle hook orchestration, permission governance, inter-agent messaging, identity isolation, and public IDE schema discovery.
 
 ```mermaid
 flowchart LR
     Harnesses["7 Native Agent Harnesses (Codex / Claude Code / AGY / Pi / T3 Code / Strix / Kilo)"]
-    StoreAdapters["Host Storage Adapters and Locks"]
+    StoreAdapters["Host Storage Adapters, Ports, and Locks"]
     Core["Agent Session Sans-I/O Portable Core"]
+    ExternalCallers["Programmatic Library Callers (Orchestrators / CI / IDEs / Custom Tools)"]
     Trilean["ExaDev/trilean (3-Valued Predicate Evaluator)"]
     Crossmap["ExaDev/crossmap (Reversible Crosswalk Codec)"]
     Hookloom["Mearman/hookloom (Lifecycle Hook Dispatcher)"]
@@ -39,6 +40,8 @@ flowchart LR
 
     Harnesses <-->|"Native Files / Relational DBs / Wire Buffers"| StoreAdapters
     StoreAdapters <-->|"Decoded Records and Delta Cursors"| Core
+    ExternalCallers <-->|"Portable Sans-I/O Library Calls"| Core
+    ExternalCallers <-->|"Native Host Library Calls and Injectable Ports"| StoreAdapters
     Trilean -->|"Predicate Evaluation and Schema Definitions"| Crossmap
     Crossmap -->|"Declarative Bidirectional Field Mappings"| Core
     Trilean -->|"Search, Redaction, and Sync Gate Predicates"| Core
@@ -59,7 +62,7 @@ flowchart LR
 
 | Repository | Architectural Role | Data / Control Exchanged with `agent-session` | Strict Non-Goals / Boundary |
 | :--- | :--- | :--- | :--- |
-| **`ExaDev/agent-session`** | Canonical session IR spec, portable validation/normalization/sync core, CLI, TUI, and read-only MCP server | Consumes native harness artifacts via adapters; emits `.agent-session.json` / `.jsonl` IR and host-embeddable pure core API | Does not execute agent prompts directly or replace harness runtimes |
+| **`ExaDev/agent-session`** | Canonical session IR spec; Portable Sans-I/O & Native Host programmatic library facade; thin CLI, TUI, and read-only MCP server | Exposes typed validation, codec, normalization, delta-sync, query, diff, handoff, backup, and redaction APIs plus `.agent-session.json` / `.jsonl` IR and injectable host ports | Does not execute agent prompts directly, leak CLI/TUI runtime deps to library callers, or replace harness runtimes |
 | **`ExaDev/trilean`** | Three-valued (`true`, `false`, `indeterminate`) predicate and expression engine | Evaluates `crossmap` conditional gates (`when`), session/entry search filters, redaction guards, and sync eligibility rules | Embeddable predicate grammar only; does not store sessions |
 | **`ExaDev/crossmap`** | Reversible declarative JSON-to-JSON crosswalk transformation codec | Maps extension `HarnessExtensionManifest.declarative_mappings` and declarative record subsets (`encode` / `decode` + residue capture) | Does not perform native filesystem, relational DB, or locking I/O |
 | **`Mearman/hookloom`** | Unified multi-harness lifecycle hook registry and dispatcher | Invokes sync at turn/compaction boundaries; queries transcripts across all harnesses via embedded portable core; persists `x-hookloom` repeat/pressure state keyed by canonical `session.id` | Remains the hook router; obeys per-harness timeout caps (1.5s/3s shutdown, synchronous AGY protojson) |
@@ -156,11 +159,11 @@ Key synchronization invariants:
 
 ## 4. Sans-I/O Portable Core vs. Native Adapter Boundary
 
-To serve CLI, TUI, MCP, and in-process embedding inside external policy/hook hosts from one single source of truth, the system enforces a strict architectural firewall between **pure state computation** and **side-effecting host/OS I/O**:
+To serve programmatic library callers, CLI, TUI, MCP, and in-process embedding inside external policy/hook hosts from one single source of truth, the system enforces a strict architectural firewall between **pure state computation** and **side-effecting host/OS I/O**:
 
 ```mermaid
 flowchart TB
-    subgraph CoreBoundary["Sans-I/O Portable Core (Zero OS / Network / DB Handles)"]
+    subgraph CoreBoundary["Portable Sans-I/O Core & Library Profile A (Zero OS / Network / DB Handles)"]
         direction LR
         SchemaVal["Schema & Two-Pass Extension Validator"]
         NormEngine["IR Graph, Tunneling, Lowering & Delta Planner"]
@@ -169,25 +172,30 @@ flowchart TB
         QueryRedact["Transcript Query, Handoff Extraction & Redactor"]
     end
 
-    subgraph Ports["Abstract Host Ports"]
+    subgraph Ports["Abstract Host Ports & Native Library Profile B"]
         StoragePort["File / Stream / Row Reader-Writer Port"]
         LockBackupPort["Advisory Lock & Backup Journal Port"]
         IdentityPort["Identity Root & Env Discovery Port"]
         ClockPort["Wall Clock & Entropy Port"]
     end
 
-    subgraph Surfaces["Execution Hosts & Adapters"]
-        NativeHost["Native CLI / TUI / Watch Daemon / MCP Server"]
-        EmbeddedHost["In-Process Embedded Host Runtime (Hooks / Policy Replay / Shim)"]
+    subgraph Surfaces["Execution Hosts & Programmatic Callers"]
+        NativeHost["First-Party CLI / TUI / Watch Daemon / MCP Server"]
+        NativeLibHost["Programmatic Native Library Callers (Orchestrators / CI / Custom Adapters)"]
+        EmbeddedHost["Portable Library Callers (Hooks / Policy Replay / Sandboxes / Plugins)"]
     end
 
     Ports --> CoreBoundary
-    NativeHost -->|"Filesystem, Embedded Relational DB, Atomic Rename, Terminal, Stdio MCP"| Ports
+    NativeHost -->|"CLI, TUI, Terminal, Stdio MCP via Host Ports"| Ports
+    NativeLibHost -->|"In-Process Host API, Custom Adapters & Injectable Ports"| Ports
     EmbeddedHost -->|"In-Memory Buffers, Log Slices, Event Payloads"| CoreBoundary
 ```
 
-- **Inside the Sans-I/O Portable Core:** JSON parsing and emission (with exact IEEE-754 double round-trip decimal parity with host JSON parsers), Draft 2020-12 & `$dynamicRef` validation, two-pass `HarnessExtensionManifest` validation, wire buffer encoding/decoding, Claude fragment deduplication, Codex dual-channel consolidation, tree/DAG traversal, `TunnelEnvelope` packing/unpacking, `SyncCursor` delta diff/merge planning, `ExaDev/crossmap` transformations, `ExaDev/trilean` predicate matching, secret redaction, and structured transcript queries (`userRequest`, `toolsThisTurn`, `latestToolCall`, `toolOutcomes`).
-- **Strictly Outside in Native Host Adapters:** Directory traversal, symlink resolution, compressed archive decompression/recompression, embedded relational database connection and transaction management, advisory file locking, temp+flush+rename atomic writes, backup snapshots, OS signals, watch loops, terminal rendering, and transport I/O.
+Programmatic callers bind to one of two cleanly separated library profiles:
+
+- **Profile A — Portable Sans-I/O Library:** Pure deterministic in-memory execution with zero OS filesystem, process, network, clock, or database handles. Exposes JSON parsing and emission (with exact IEEE-754 double round-trip decimal parity with host JSON parsers), Draft 2020-12 & `$dynamicRef` validation, two-pass `HarnessExtensionManifest` validation, incremental stream-frame decoding (`IncompleteTail` tolerance), wire buffer encoding/decoding, Claude fragment deduplication, Codex dual-channel consolidation, tree/DAG traversal, `TunnelEnvelope` packing/unpacking, `SyncCursor` delta diff/merge planning, `ExaDev/crossmap` transformations, `ExaDev/trilean` predicate matching, secret redaction, diffing, handoff bundle building, and structured transcript queries (`userRequest`, `toolsThisTurn`, `latestToolCall`, `toolOutcomes`). Extensions and custom codecs register solely via caller-supplied `ExtensionRegistry` and `CodecHook` handles.
+- **Profile B — Native Host Library (Injectable Ports):** Superset composing Profile A with OS discovery across all 7 harnesses (`agent-shim` identity roots and farm symlinks), compressed archive decompression/recompression, embedded relational database connection and transaction management, advisory file locking, temp+flush+rename atomic writes, backup/rollback journals, OS signal/watch loops emitting observable `SyncEvent` streams, and optional embeddable read-only MCP routing. Callers may supply custom `StoragePort`, `LockBackupPort`, `IdentityPort`, and `ClockPort` implementations (for deterministic simulation, encrypted stores, or remote backends) alongside custom in-process harness adapters (`CustomAdapter`).
+- **Strictly Outside Every Profile Core:** Automatic implicit network resolution of third-party extensions, ambient mutable process-global registries, and coupling terminal rendering (`TUI`) or argument parsing (`CLI`) into library callers.
 
 ---
 
@@ -232,11 +240,40 @@ Two first-party extensions exercise this architecture cleanly:
 
 ---
 
-## 6. Surface Contracts (CLI, TUI, Read-Only-by-Default MCP)
+## 6. Surface Contracts (Programmatic Library, CLI, TUI, Read-Only-by-Default MCP)
 
-### 6.1 Command-Line Interface (CLI) Contract
+### 6.1 Programmatic Library (SDK) Surface Contract
 
-Every command supports deterministic machine-readable structured output alongside human summaries and strictly typed exit codes (`0` success, `1` runtime/I/O error, `2` validation/schema error, `3` policy/conflict/required-extension refusal, `4` degradation-under-strict-lossless refusal).
+All interactive and headless surfaces (`CLI`, `TUI`, `MCP`), sibling ecosystem repositories, and external callers consume `agent-session` through one capability-tiered programmatic library contract cleanly split into **Profile A (Portable Sans-I/O Library)** and **Profile B (Native Host Library)** (Section 4).
+
+#### Programmatic Capability & Operation Matrix
+
+| Operation Group | Profile | Canonical Operations & Contracts |
+| :--- | :---: | :--- |
+| **Document & Schema** | A (Pure) | `parse_session`, `parse_stream_frame` (streaming line parser), `serialize_session` (compact, pretty, or canonical RFC 8785 JSON), `validate_session` (core Draft 2020-12, static `$dynamicRef`, and two-pass manifest verification), `validate_manifest`, and `compose_extension_registry` (strictly offline manifest/schema resolution with optional SHA-256 digest pinning). |
+| **Codec, Conversion & Lowering** | A (Pure) / B (Native Files/DBs) | `decode_native` (bytes/rows in Profile A; paths/DBs in Profile B), `encode_native`, and `convert_session` parameterized by `ConvertOptions` (`target_harness`, `tunnel_policy`, `strict_lossless`, `required_extension_policy`, `redaction_profile`, `dry_run`) returning `(OutputArtifact, FidelityReport)`. |
+| **Single-Mode Sync & Watch** | A (`plan`) / B (`apply`/`watch`) | `plan_delta_sync` computes deterministic delta actions and `SyncPlan` transitions purely in memory; `apply_sync_plan`, `sync_once` (supporting `dry_run`), and `sync_hook_event` execute transactional writes under advisory locks & backup journals; observable `watch_sessions` yields typed `SyncEvent` records (`Discovered`, `Deferred`, `CompactionEpochAdvanced`, `ConflictBranched`, `Committed`, `RolledBack`, `IncompleteTail`). |
+| **Graph, Query, Diff & Handoff** | A (Pure) / B (`discover` helper) | `traverse_active_branch`, `list_streams`, `query_transcript` (`userRequest`, `toolsThisTurn`, `latestToolCall`, `toolOutcomes`), `extract_permission_events`, `filter_entries` (three-valued `ExaDev/trilean` predicates), `diff_sessions` (structural delta over streams, entries, fidelity notices, and leaves), and `build_handoff` (target-budgeted `PlanEntry`, active leaf, file deltas, and predicted `DegradationNotice[]`). |
+| **Redaction, Safety & Backup** | A (`redact`) / B (Backup Journal) | `redact_session` (configurable profile scrubbing secrets, cryptographic reasoning mirrors, `agent-comms` invites, and home paths while returning a redaction summary), plus transactional `create_backup`, `verify_backup`, `rollback_backup`, and `list_backups`. |
+| **Discovery, Diagnostics & Extensibility** | A (Registries) / B (Host Discovery) | `discover_sessions` (enumerates native roots, farm symlinks, and `t3code` provider-binding dedup via `IdentityPort`/`StoragePort`), `diagnose_environment` (returns structured `HealthReport` powering CLI `doctor`), plus instance-scoped `register_manifest`, `register_declarative_mapper` (`ExaDev/crossmap` specs), `register_custom_codec` (`CodecHook`), and `register_custom_adapter` (`CustomAdapter`, Profile B). |
+
+#### Mandatory Programmatic Library Invariants
+
+1. **Structured Typed Error Taxonomy (Zero Process Termination):** Programmatic APIs MUST NEVER exit, abort, or terminate the host process on invalid input, I/O contention, or policy refusal. All failures return discriminated error values carrying `(code, message, json_pointer_path?, recoverable)`:
+   - `ValidationError` $\leftrightarrow$ Exit `2` (schema/two-pass/`$dynamicRef`/namespace failure)
+   - `IoError` $\leftrightarrow$ Exit `1` (native file/DB read-write failure outside soft `IncompleteTail`)
+   - `LockContentionDeferred` $\leftrightarrow$ `Deferred` status (active harness writer lock; safe to retry)
+   - `ConflictError`, `RequiredExtensionRefusal`, `IntegrityMismatchError` $\leftrightarrow$ Exit `3` (concurrent linear divergence, unresolvable `required: true` extension, offline digest pin mismatch, or `TunnelEnvelope` checksum error)
+   - `StrictLosslessRefusal` $\leftrightarrow$ Exit `4` (`lossless == false` under strict lossless policy)
+   - `ResourceLimitExceeded` / `CodecError` $\leftrightarrow$ bounded nesting/array/archive exhaustion or malformed wire encoding
+2. **Resource & Decompression Bounds:** Parsers and compressed-archive codecs enforce configurable caps (`max_nesting_depth = 500`, `max_array_length = 65_536`, `max_frame_bytes`, and `max_decompressed_bytes`) preventing hostile JSON recursion or compressed-stream memory exhaustion inside embedded hosts.
+3. **Incremental Streaming:** Stream frame decoders (`parse_stream_frame` / incremental stream readers) operate line-by-line in bounded memory and surface unterminated EOF lines cleanly as soft `IncompleteTail` watermarks rather than buffering multi-gigabyte logs.
+4. **Zero Process-Global State, Thread Safety & Cancellation:** Profile A engines and extension registries are immutable after construction and safe for concurrent multi-threaded reads; Profile B engines isolate all configuration, injected host ports, and caches per caller instance with zero process-global mutable singletons while coordinating concurrent target mutations via per-path advisory locks. Long-running sync/watch/conversion entrypoints accept cooperative cancellation signals and explicit execution deadline budgets (honoring 1.5s/3s hook shutdown caps).
+5. **Backward-Compatible Evolution:** Public option objects, event streams, and error/capability enumerations follow non-breaking extensible evolution rules so additive built-in harnesses, entry variants, stream frames, or degradation codes never break existing caller code.
+
+### 6.2 Command-Line Interface (CLI) Contract
+
+The CLI binary acts as a thin, non-interactive shell delegating directly to the Section 6.1 Native Host Library. Every command supports deterministic machine-readable structured output alongside human summaries and strictly typed exit codes (`0` success, `1` runtime/I/O error, `2` validation/schema error, `3` policy/conflict/required-extension refusal, `4` degradation-under-strict-lossless refusal).
 
 | Verb | Operational Semantics & Required Guarantees |
 | :--- | :--- |
@@ -249,17 +286,17 @@ Every command supports deterministic machine-readable structured output alongsid
 | **`backup` / `rollback`** | `backup` creates an explicit snapshot outside sync; `rollback` deterministically restores native harness files/databases from a recorded pre-mutation journal entry and verifies restored checksums. |
 | **`ext`** | Validates, inspects, pins digests for, and registers local `HarnessExtensionManifest` bundles (`x-*` / reverse-DNS); explicit user-invoked `ext fetch` stages remote manifests on demand into local trust directories without any implicit network access during `validate`, `convert`, or `sync`. |
 
-### 6.2 Terminal User Interface (TUI) Architecture
+### 6.3 Terminal User Interface (TUI) Architecture
 
-The TUI provides an interactive, read-safe-by-default inspection and control workspace structured around four synchronized views:
+The TUI renders an interactive, read-safe-by-default inspection and control workspace over the Section 6.1 Native Host Library, structured around four synchronized views:
 1. **Cross-Harness Session Browser:** Unified list grouping sessions by workspace path and `agent-shim` identity, displaying harness badges, sync freshness, subagent counts, and compaction epochs, backed by three-valued `trilean` filter predicates and incremental background indexing.
 2. **Tree / DAG / Timeline Explorer:** Interactive visualization of `ExecutionStream` hierarchies alongside branching DAGs (`parent_id` / `logical_parent_id`), active leaves, `context_edit` overlays, and diff-highlighted entry provenance (`origin.harness`).
 3. **Fidelity, Tunnel & Raw Inspector:** Side-by-side pane showing normalized IR alongside `EntryOrigin.raw` / `raw_protobuf_b64`, `TunnelEnvelope` presence, and every `FidelityReport.degradations[]` notice with affected entries linked inline.
 4. **Guided Convert / Sync / Rollback Workflow:** Dry-run preview modal listing exact files to be written, backup paths to be created, and predicted degradations before requiring explicit user confirmation to apply mutations.
 
-### 6.3 Model Context Protocol (MCP) Server Contract (Read-Only by Default)
+### 6.4 Model Context Protocol (MCP) Server Contract (Read-Only by Default)
 
-The MCP server exposes cross-harness session memory as **read-only resources and tools by default** so autonomous agents can safely recall past work or receive cross-harness handoffs without risking corruption of live session transcripts or triggering write races.
+The MCP server exposes cross-harness session memory as **read-only resources and tools by default** (available both standalone over standard I/O and as an embeddable library router for host orchestrators) so autonomous agents can safely recall past work or receive cross-harness handoffs without risking corruption of live session transcripts or triggering write races.
 
 | Surface | Name | Input / URI Pattern | Returned Contract | Mutation Risk |
 | :--- | :--- | :--- | :--- | :---: |
@@ -278,7 +315,7 @@ The MCP server exposes cross-harness session memory as **read-only resources and
 
 ### 7.1 Concurrency Control & Atomic Persistence
 
-1. **Non-Blocking Discovery, Locked Mutation (`IncompleteTail` Tolerance):** Read-only operations (`inspect`, `validate`, `diff`, MCP tools) open logs/databases in read-only snapshot mode and classify unterminated or partial trailing lines emitted concurrently by a live writer as a soft `IncompleteTail` watermark (`read_offset` advances strictly through the last newline-terminated valid record without failing parsing or emitting false corruption errors). Mutating operations (`convert`, `sync --once/--hook-event/--watch`, `rollback`) acquire an exclusive advisory lock keyed by `(canonical_session_id, target_native_path)`.
+1. **Non-Blocking Discovery, Locked Mutation (`IncompleteTail` Tolerance):** Read-only operations (`parse_session`, `parse_stream_frame`, `validate_session`, `query_transcript`, `diff_sessions`, `discover_sessions`, `inspect`, MCP tools) open logs/databases in read-only snapshot mode and classify unterminated or partial trailing lines emitted concurrently by a live writer as a soft `IncompleteTail` watermark (`read_offset` advances strictly through the last newline-terminated valid record without failing parsing or emitting false corruption errors). Mutating operations (`convert_session`, `sync_once`, `sync_hook_event`, `watch_sessions`, `rollback_backup`) acquire an exclusive advisory lock keyed by `(canonical_session_id, target_native_path)`.
 2. **Active-Writer Avoidance:** Before mutating a harness store, the sync engine checks process/mtime liveness and active bridge/agent locks; if a harness holds an active exclusive write transaction (e.g. a live embedded relational transaction or unclosed JSONL flush), sync transitions to `Deferred` rather than racing.
 3. **Atomic Write Guarantee:** Every file write streams to a sibling temporary file in the destination directory, flushes to durable media, and commits via atomic rename. Relational target stores execute inside a single ACID transaction bounded by strict rollback on error.
 
@@ -335,12 +372,13 @@ To eliminate custom-domain fragility and version drift across all participating 
 | **ADR-06** | **Mandatory pre-mutation backup/rollback journal + archive/redaction separation** | Preserves cryptographic reasoning signatures intact in private archives for lossless replay while ensuring redacted shares and MCP recalls never leak tokens or `agent-comms` invites. | In-place mutation without snapshots (irreversible corruption risk on crash); stripping signatures at ingest time (breaks provider cryptographic continuity). |
 | **ADR-07** | **Canonical `raw.githubusercontent.com/<owner>/<repo>/<default-branch>/...` schema URLs** | Zero custom-domain/DNS/content-mirror lock-in, immediate CI/git alignment across 6 schema-producing repos, clean SchemaStore catalog verification, and preserved tag pinning for release artifacts. | Bespoke custom domain hosting (operational and DNS maintenance burden prior to ecosystem stability); content-delivery package-versioned URLs (couples SchemaStore catalog updates to minor package releases). |
 | **ADR-08** | **Strict in-place `agent-shim` identity isolation** | Respects host keychain path bindings (`~/.agent-shim/identities/<id>`, `~/.claude-use`), follows shared `projects` symlinks safely, and prevents cross-identity credential or history bleeding. | Merging or relocating identity directories into one global folder (breaks host authentication immediately). |
+| **ADR-09** | **Library-first layered facade with zero global state (CLI/TUI/MCP as thin shells)** | Separates the embeddable zero-I/O Portable Sans-I/O Library and injectable-port Native Host Library from presentation shells (`CLI`, `TUI`, `MCP`) with zero mutable singletons, enabling deterministic simulation, multi-tenant embedding, safe concurrency, and additive foreign-language bindings. *Trade-off:* requires explicit registry and port injection on builders rather than ambient globals. | CLI-first monolith with global extension registries (forces brittle subprocess spawning for external orchestrators, breaks reentrancy, and couples interactive terminal dependencies into non-interactive callers). |
 
 ---
 
 ## 10. Refinement & Convergence Appendix
 
-This architecture underwent five structured critique-and-refinement cycles until automated checks and adversarial review produced zero remaining findings:
+This architecture underwent eight structured critique-and-refinement cycles until automated checks and adversarial review produced zero remaining findings:
 
 | Pass | Scope & Focus | Key Defects Uncovered & Resolved | Verification Outcome |
 | :--- | :--- | :--- | :--- |
@@ -348,4 +386,7 @@ This architecture underwent five structured critique-and-refinement cycles until
 | **Pass 2** | Edge cases, agnosticism & governance URLs | Enriched Codex (`thread_history_1.sqlite`, `session_index.jsonl`, `.jsonl.zst`), Claude (`tasks/`, `teams/`, `jobs/`, `history.jsonl`, `local_*.json`), AGY (`GENERIC`-to-`tool_calls` correlation), and T3 Code (`_provider_threads` dedup); added `ProviderBinding` deduplication, `IncompleteTail` EOF tolerance, and offline-only extension resolution; purged concrete database engine, archive codec, binary wire version, parser flag, content-delivery mirror, and historical draft domain references; listed explicit raw `ExaDev/agent-session` URLs in Section 8. | Check 1 (0 leaks), Check 2, and Check 3 passed; Check 4 flagged omitted URL sync across companion doc. |
 | **Pass 3** | Schema-precision & policy alignment | Cross-checked every identifier directly against `agent-session.schema.json` and `agent-session-stream.schema.json`: removed phantom container/digest/URI names in favor of exact v1.0.0 7-frame stream rotation and `extensions[*].schema`/`manifest`/`schemas.composed_session_schema_uri`/`declarative_mappings[*].spec_uri`; replaced vague placeholders and verbs (`etc.`, `handle`) with exact 8 `ExtensionCapabilities` fields and `execute`; fixed `Tunneling` typo, Section 4/5.4 embedded database & compressed stream labels, Goal 4 wording (`Declarative-First`), and `ext` CLI offline consistency; qualified `AgyHarnessState.raw_summary_protobuf_b64` and `session.origin.raw_metadata.identity_id`. | Automated Check 1 (strict agnosticism rules), Check 3, and Check 4 all passed cleanly. |
 | **Pass 4** | Verb precision tightening | Replaced remaining imprecise verb (`→ cannot express`) in ADR-03; cross-verified bidirectional parity across every section against `SPEC.md` and `docs/IMPLEMENTATION_PLAN.md`. | Zero mismatches against primary schemas or sibling contracts. |
-| **Pass 5** | Adversarial zero-findings gate | Re-ran complete adversarial review, strict implementation-agnosticism lint, schema token verification, relative link resolution, Mermaid validation, and zero-runtime-code verification. | **Converged: 0 findings remaining.** |
+| **Pass 5** | Adversarial zero-findings gate (v1 baseline) | Re-ran complete adversarial review, strict implementation-agnosticism lint, schema token verification, relative link resolution, Mermaid validation, and zero-runtime-code verification. | Converged v1 baseline: 0 findings remaining. |
+| **Pass 6** | Programmatic library architecture & deep audit | Added first-class programmatic library contracts (`Portable Sans-I/O Library` and `Native Host Library`), Goal 5/Section 2/Section 4 caller topologies, Section 6.1 capability matrix & invariants (9 discriminated error kinds, resource/decompression bounds, bounded streaming `IncompleteTail`, zero global state + thread safety + cancellation, backward-compatible evolution), CLI/TUI/MCP delegation to Section 6.1, Section 7.1 library lock rules, `ADR-09`, clarified `diff_sessions` structural delta and instance-scoped extension registration. | Strict Check 1 agnosticism lint (`0` violations across expanded rules) & Checks 3–4 passed. |
+| **Pass 7** | CLI/TUI/MCP-to-library 1-to-1 traceability | Audited every CLI verb (`6.2`), TUI workflow (`6.3`), and MCP surface (`6.4`) against Section 6.1; uncovered missing health-audit and dry-run library entrypoints and added `diagnose_environment` (`HealthReport` powering CLI `doctor`) plus explicit `dry_run` flags on `ConvertOptions` and `SyncOptions`. | Verified complete bidirectional traceability across all surfaces. |
+| **Pass 8** | Adversarial zero-findings gate (library release) | Verified 1-to-1 symbol parity across both documents (all 9 error kinds, 7 `SyncEvent` variants, 4 resource caps, 4 injectable host ports, and `diagnose_environment`), heading continuity (`6.1`–`6.4`), Check 1 agnosticism lint, Mermaid validity, relative links, and zero runtime code files. | **Converged: 0 findings remaining.** |
