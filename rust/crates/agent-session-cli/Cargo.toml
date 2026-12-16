@@ -1,0 +1,27 @@
+[package]
+name = "agent-session-cli"
+description = "Thin unified CLI binary shell (agent-session) delegating cleanly to the public agent-session facade and agent-session-tui with deterministic exit codes 0-4."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lib]
+name = "agent_session_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "agent-session"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-session = { workspace = true, features = ["native", "watch", "mcp-embed"] }
+agent-session-tui = { workspace = true }
+clap = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
