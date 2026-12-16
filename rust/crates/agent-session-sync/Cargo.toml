@@ -1,0 +1,21 @@
+[package]
+name = "agent-session-sync"
+description = "Tier-2 single-mode bidirectional delta synchronization orchestrator, persistent Bidirectional Projection Ledger, cooperative cancellation, and observable SyncEvent stream."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-session-adapters = { workspace = true }
+agent-session-codecs = { workspace = true }
+agent-session-core = { workspace = true }
+agent-session-schema = { workspace = true }
+agent-session-store = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

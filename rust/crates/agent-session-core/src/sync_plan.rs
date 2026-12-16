@@ -100,6 +100,22 @@ impl ProjectionLedger {
         self.canonical_targets
             .contains_key(&(canonical_entry_id.to_owned(), target_harness.clone()))
     }
+
+    /// Exports all recorded outward projections as a deterministic flat list for JSON persistence.
+    #[must_use]
+    pub fn records(&self) -> Vec<ProjectionRecord> {
+        self.canonical_targets.values().cloned().collect()
+    }
+
+    /// Reconstructs a [`ProjectionLedger`] from persisted [`ProjectionRecord`] entries.
+    #[must_use]
+    pub fn from_records(records: impl IntoIterator<Item = ProjectionRecord>) -> Self {
+        let mut ledger = Self::new();
+        for record in records {
+            ledger.record_projection(record);
+        }
+        ledger
+    }
 }
 
 /// Current state snapshot observed from one native harness prior to delta planning.
