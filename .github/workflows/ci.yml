@@ -116,9 +116,12 @@ jobs:
         run: |
           cargo fmt --check
           cargo clippy --all-targets --all-features -- -D warnings
+          cargo clippy -p agent-session --no-default-features --all-targets -- -D warnings
+          cargo test -p agent-session --no-default-features
+          cargo test -p agent-session --doc --no-default-features
           cargo test --workspace --all-features
-          cargo test --doc --workspace
-          cargo check --target wasm32-unknown-unknown -p agent-session-schema -p agent-session-core -p agent-session-mapper -p agent-session-codecs -p agent-session-wasm
+          cargo test --doc --workspace --all-features
+          cargo check --target wasm32-unknown-unknown -p agent-session --no-default-features -p agent-session-schema -p agent-session-core -p agent-session-mapper -p agent-session-codecs -p agent-session-wasm
 
   cargo-deny:
     name: cargo-deny
