@@ -2,25 +2,25 @@
 
 - **Document Status:** Canonical Implementation Plan & Dependency-Ordered DAG (v1.0.0)
 - **Architecture Companion:** [`ARCHITECTURE.md`](ARCHITECTURE.md) (all architectural invariants, safety bounds, and schema contracts originate there)
-- **Scope:** Pure-Rust programmatic library (`agent-session` facade crate + generated WASM SDK), CLI, TUI, and MCP server for `ExaDev/agent-session`; pure-Rust refactors of `ExaDev/trilean` & `ExaDev/crossmap`; downstream integrations across `Mearman/hookloom`, `ExaDev/agent-permissions`, `ExaDev/agent-comms`, & `ExaDev/agent-shim`; and public schema catalog registration in `SchemaStore/schemastore`
+- **Scope:** Ecosystem-wide pure-Rust architecture across all seven source repositories (`ExaDev/agent-session`, `ExaDev/trilean`, `ExaDev/crossmap`, `ExaDev/agent-permissions`, `ExaDev/agent-shim`, `Mearman/hookloom`, and `ExaDev/agent-comms` — with only `agent-comms`'s browser web console SPA `src/bridges/user/web/frontend` remaining TypeScript), publishing CI-generated programmatic libraries for Rust (`crates.io`), Python (`PyPI`), Node.js native (`napi-rs`), and universal npm (`wasm-bindgen`), plus CLI/TUI/MCP surfaces and `SchemaStore/schemastore` catalog registration
 
 ---
 
 ## 1. Implementation Strategy & Pure-Rust Governance
 
-Every workspace crate under `ExaDev/agent-session`, `ExaDev/trilean`, and `ExaDev/crossmap` shares a unified engineering standard matching existing `ExaDev` Rust repositories (`rust/Cargo.toml`):
+Every workspace crate across `ExaDev/agent-session`, `ExaDev/trilean`, `ExaDev/crossmap`, `ExaDev/agent-permissions`, `ExaDev/agent-shim`, `Mearman/hookloom`, and `ExaDev/agent-comms` shares one unified pure-Rust engineering standard (`rust/Cargo.toml`):
 
-- **100% Pure Rust Core in `ExaDev/agent-session`:** Zero hand-authored TypeScript, JavaScript, or Python source files in `ExaDev/agent-session`. Any host glue (`.d.ts`/JS loaders for the WASM core) MUST be deterministically emitted by `wasm-bindgen` / `tsify` / Rust `xtask` directly from typed Rust definitions (following `ExaDev/trilean`'s `crates/wasm-npm` pattern).
-- **Toolchain & Safety Profile:**
-  - Rust **Edition 2024**, MSRV **`1.99.1`** (`[workspace.package] rust-version = "1.99.1"` in `Cargo.toml`, matching `ExaDev/trilean`).
-  - `[workspace.lints.rust]`: `unsafe_code = "forbid"` on all library, codec, sync, CLI, TUI, and MCP crates (`deny` only at workspace level if `wasm-bindgen` FFI glue requires local allowance inside `bindings/agent-session-wasm`).
-  - `[workspace.lints.clippy]`: `dbg_macro = "deny"`, `unwrap_used = "deny"`, `expect_used = "deny"`, `panic = "deny"`.
+- **Zero Non-Rust Runtime or Maintenance Code Across All 7 Source Repos (1 Scoped Browser Exception):**
+  - Standardize all seven source repositories on Rust **Edition 2024**, MSRV **`1.99.1`** (`[workspace.package] rust-version = "1.99.1"` in `rust/Cargo.toml`), `[workspace.lints.rust]` `unsafe_code = "forbid"` on core crates (`deny` only where FFI bindings require localized allowance), and `[workspace.lints.clippy]` (`dbg_macro = "deny"`, `unwrap_used = "deny"`, `expect_used = "deny"`, `panic = "deny"`).
+  - Replace Node/pnpm/ESLint/Vitest/Python maintenance scripts across all seven source repositories with pure-Rust **`xtask`** crates, `cargo fmt` / `cargo clippy` / `cargo deny` / `cargo semver-checks`, and Rust-native release pipelines (`release-plz` / `cargo-dist` / `cocogitto`). The sole permitted TypeScript source across all seven repositories is `ExaDev/agent-comms`'s static browser web console SPA (`src/bridges/user/web/frontend`).
+- **Direct Native Cargo Linkage Between Sibling Repos:** `Mearman/hookloom`, `ExaDev/agent-permissions`, `ExaDev/agent-comms`, and `ExaDev/agent-shim` link `agent-session`, `crossmap`, and `trilean` directly as native Rust Cargo crates — eliminating WASM overhead, serialization hops, and subprocess spawning across the entire internal ecosystem.
+- **Pure-Rust CI-Generated Multi-Language Libraries & Host-Plugin Entrypoints:** Zero hand-authored Python, JavaScript, or TypeScript library code is committed in git. Every distributed Python wheel (`PyO3` + `maturin` `abi3` + `pyo3-stub-gen`), native Node-API addon & Pi/OpenCode plugin (`napi-rs` emitting `.node`, JS wrappers, `.d.ts`), and universal npm WASM package (`wasm-bindgen` + `tsify` + `xtask` emitting `.wasm`, ESM/CJS loaders, `.d.ts`) compiles ephemerally into gitignored build directories and publishes cleanly during CI release workflows.
 - **Programmatic Library API & SemVer Governance:**
   - Separate the publishable library facade crate (`agent-session`, enforcing `#![deny(missing_docs)]`) from the standalone binary crate (`agent-session-cli`) so library embedders never pull CLI (`clap`) or TUI (`ratatui`/`crossterm`) dependencies.
-  - Mark extensible public enumerations and option builders `#[non_exhaustive]`; require `Send + Sync + 'static` across `Engine`, `PortableEngine`, and injectable port traits; forbid process-global mutable singletons; gate API compatibility in CI via `cargo semver-checks`.
-  - Keep future foreign-language bindings (`UniFFI`, C-ABI, or `PyO3`) strictly additive in sibling binding crates wrapping the sans-I/O facade without altering core Rust APIs.
-- **Cross-Runtime JSON Precision Parity:** Enable `serde_json` features `["float_roundtrip", "raw_value"]` everywhere so numeric bounds, canonical JSON (RFC 8785), and WASM-to-Node exchanges match ECMAScript `JSON.parse` / `JSON.stringify` bit-for-bit (mirroring `trilean` and `crossmap`).
-- **Dual Target Split (Native Binary/Library + `wasm32` Core/SDK):** Pure sans-I/O crates and `agent-session` (`default-features = false`) MUST compile cleanly under `--target wasm32-unknown-unknown` with zero OS filesystem, process, network, `tokio`, or C-SQLite dependencies (`sqlite3` / `rusqlite` native C bindings stay strictly quarantined inside native I/O crates).
+  - Mark extensible public enumerations and option builders `#[non_exhaustive]`; require `Send + Sync + 'static` across `Engine`, `PortableEngine`, and injectable port traits; forbid process-global mutable singletons and host-aborting signal/panic unwinds; gate API compatibility in CI via `cargo semver-checks`.
+  - Keep future additional bindings (`UniFFI`, C-ABI) strictly additive in sibling binding crates without altering core Rust APIs.
+- **Cross-Runtime JSON Precision Parity:** Enable `serde_json` features `["float_roundtrip", "raw_value"]` everywhere so numeric bounds, canonical JSON (RFC 8785), and Python/Node/WASM exchanges match ECMAScript `JSON.parse` / `JSON.stringify` bit-for-bit (mirroring `trilean` and `crossmap`).
+- **Dual Target Split (Native Binary/Library + `wasm32` Core):** Pure sans-I/O crates and `agent-session` (`default-features = false`) MUST compile cleanly under `--target wasm32-unknown-unknown` with zero OS filesystem, process, network, `tokio`, or C-SQLite dependencies (`sqlite3` / `rusqlite` native C bindings stay strictly quarantined inside native I/O crates).
 
 ---
 
@@ -47,10 +47,12 @@ agent-session/
     │   ├── agent-session-tui/             # Tier 3 (TUI surface): Interactive session browser, tree/DAG inspector, diff/sync confirmations
     │   └── agent-session-cli/             # Tier 3 (thin binary shell): `agent-session` CLI delegating to `agent-session` + `agent-session-tui`
     ├── bindings/
-    │   └── agent-session-wasm/            # wasm-bindgen cdylib + tsify generated .d.ts & JS SDK package for hookloom/perms/shim/apps
+    │   ├── agent-session-wasm/            # wasm-bindgen cdylib + tsify Profile A WASM lane feeding "@exadev/agent-session" ("." & "./wasm")
+    │   ├── agent-session-napi/            # napi-rs cdylib feeding "@exadev/agent-session" ("./native" & Node/Bun ".") with zero host-signal hooks
+    │   └── agent-session-py/              # PyO3 + maturin + pyo3-stub-gen PyPI abi3 native wheels + .pyi stubs (Profile A + Profile B)
     ├── tests/
-    │   └── agent-session-conformance/     # Corpus runner verifying schema fidelity, library parity, round-trips, sync invariants, & WASM parity
-    └── xtask/                             # Schema generation check, WASM SDK packaging, SemVer/release & SHA-pinning verification
+    │   └── agent-session-conformance/     # Corpus runner verifying schema fidelity, library parity, round-trips, sync invariants, & FFI parity
+    └── xtask/                             # Schema generation check, WASM/N-API/Py packaging, SemVer/release & SHA-pinning verification
 ```
 
 ### Detailed Crate Contracts
@@ -66,48 +68,57 @@ agent-session/
 | **`agent-session-sync`** | Native OS (No) | `agent-session-adapters`, `agent-session-core` | Single-mode bidirectional delta sync orchestrator exposing programmatic `sync_once`, `sync_hook_event`, cooperative cancellation/deadline tokens, and observable `--watch` `SyncEvent` streams; active-writer lock avoidance, Strix `(row_count, first_row_id, first_row_hash)` destructive compaction epoch detection, concurrent `fork_branch` resolution, and automatic multi-target rollback on failure. |
 | **`agent-session-mcp`** | Embeddable / Native OS (No) | `agent-session-core`, `agent-session-adapters`, `tokio` | Read-only-by-default MCP server and embeddable `McpRouter` / `McpHandlers` (`agent-session://sessions`, `agent-session://sessions/{id}`, `session_list`, `session_search`, `session_read`, `session_handoff`) applying strict secret redaction & keeping write tools disabled by default. |
 | **`agent-session`** | Public Library Facade (`portable` yes / `native` optional) | `agent-session-schema`, `agent-session-core`, `agent-session-mapper`, `agent-session-codecs`; optional `agent-session-sync`, `agent-session-mcp` | Primary public Rust library crate (`crates.io` library entry; zero `clap`/`ratatui` deps): exposes ergonomic `PortableEngine`, `Engine`, `EngineBuilder`, `StreamFrameReader`, `ResourceLimits`, structured `Error`/`ErrorKind`, `#[non_exhaustive]` option structs, injectable ports (`StoragePort`, `LockBackupPort`, `IdentityPort`, `ClockPort`), `CustomAdapter`, and `CodecHook` under `#![deny(missing_docs)]` and `cargo semver-checks`. |
-| **`agent-session-wasm`** | WASM FFI (Yes) | `agent-session` (`default-features = false`), `wasm-bindgen`, `tsify`, `js-sys` | Full programmatic WASM SDK compiled cleanly for Node 22+, Deno, Bun, browser, and edge runtimes: exports stateful `SessionRegistry` & `StreamDecoder` handles plus `validateSession`, `validateStreamFrame`, `validateManifest`, `decodeNativeTranscript`, `encodeNativeTranscript`, `convertSession`, `planDeltaSync`, `queryTranscript`, `extractPermissionEvents`, `filterEntries`, `diffSessions`, `buildHandoff`, and `redactSession`, with structured error envelopes (`code`, `message`, `path`, `recoverable`), memory guards (`MAX_NESTING_DEPTH = 500`, `MAX_ARRAY_LENGTH = 65_536`), and Rust-generated `.d.ts` bindings (zero hand-written JS/TS). |
+| **`agent-session-wasm`** | WASM FFI (Yes) | `agent-session` (`default-features = false`), `wasm-bindgen`, `tsify`, `js-sys` | Profile A sans-I/O WASM core powering `"."` (browser/worker/Deno) & `"./wasm"` exports of **`@exadev/agent-session`**: exports stateful `SessionRegistry` & `StreamDecoder` handles plus `validateSession`, `validateStreamFrame`, `validateManifest`, `decodeNativeTranscript`, `encodeNativeTranscript`, `convertSession`, `planDeltaSync`, `queryTranscript`, `extractPermissionEvents`, `filterEntries`, `diffSessions`, `buildHandoff`, and `redactSession`, with structured error envelopes (`code`, `message`, `path`, `recoverable`), memory guards (`MAX_NESTING_DEPTH = 500`, `MAX_ARRAY_LENGTH = 65_536`), and Rust-generated `.d.ts` bindings (zero hand-written JS/TS in git). |
+| **`agent-session-napi`** | Node Native FFI (No) | `agent-session` (`features = ["native", "watch"]`), `napi`, `napi-derive` | Native N-API addon powering `"./native"` (and Node/Bun `"."` fast path) of unified **`@exadev/agent-session`** with prebuilt `.node` binaries + generated `.js`/`.d.ts`: exposes `Engine`, `StreamFrameReader`, `discoverSessions`, `diagnoseEnvironment`, `syncOnce`, `syncHookEvent`, `watchSessions`, `createBackup`, `rollbackBackup`, direct SQLite WAL/`.jsonl.zst` access, and typed `Error` objects in Node 22+ and Bun with zero subprocess spawning and zero host signal-handler or process-abort interference. |
+| **`agent-session-py`** | Python Native FFI (No) | `agent-session` (`features = ["native", "watch"]`), `pyo3`, `pyo3-stub-gen` | Pure-Rust `maturin` `abi3` (Python 3.9+) extension module emitting Linux/macOS/Windows wheels + auto-generated `.pyi` stubs & `py.typed` covering both Profile A & Profile B (`PortableEngine`, `Engine`, `StreamFrameReader`, `diagnose_environment`, `sync_once`, `watch_sessions`, `rollback_backup`, typed exceptions), releasing the GIL cleanly during I/O with zero signal interference and zero `.py` source files committed in git. |
 | **`agent-session-tui`** | Native TUI (No) | `agent-session`, `ratatui`, `crossterm` | Four-view interactive TUI (session/identity browser with `trilean` filter bar, tree/DAG/stream explorer, fidelity/raw/tunnel inspector, dry-run mutation preview & confirmation) built exclusively over the `agent-session` library API. |
 | **`agent-session-cli`** | Native CLI (No) | `agent-session` (`features = ["native", "watch", "mcp-embed"]`), `agent-session-tui`, `clap` | Thin standalone binary shell (`agent-session`) dispatching `convert`, `sync`, `validate`, `inspect`, `diff`, `doctor`, `backup`, `rollback`, `ext`, `tui`, and `mcp` with structured JSON output and exit codes `0`–`4`. |
 
-### 2.1 Programmatic Library API Blueprint (Rust Crate & Generated WASM SDK)
+### 2.1 Programmatic Library API Blueprint (Rust, Python & Isomorphic npm SDKs)
 
-- **Cargo Feature Matrix & Sync-by-Default Concurrency:**
-  - `agent-session` (`default-features = false`, feature **`portable`**): Pure sans-I/O library (`wasm32`-clean; depends only on `agent-session-schema`, `agent-session-core`, `agent-session-mapper`, `agent-session-codecs`). Suited for Rust orchestrators in strict sandboxes, WASM plugins, and custom-storage hosts.
-  - `agent-session` (default **`native`**): Adds `agent-session-store`, `agent-session-adapters`, and `agent-session-sync` (`sync_once`, `sync_hook_event`, discovery, backups, rollbacks). Both `portable` and `native` are strictly synchronous with **zero `tokio` async runtime requirement** so synchronous CLI hooks and host runtimes pay zero async overhead (async orchestrators invoke `Engine` cleanly via blocking pools).
-  - `agent-session` + **`watch`** / **`mcp-embed`**: Enables filesystem watcher event streams (`Engine::watch_sessions`) and in-process `tokio`-backed read-only MCP routing (`McpRouter`) without spawning child processes.
-  - `cargo add agent-session` links the library cleanly with zero CLI/TUI bloat; `cargo install agent-session-cli` installs the standalone binary.
-- **Core Public Rust Surface (`agent-session` Crate):**
-  - **Entries & Builders:** `PortableEngine::builder()` (offline `ExtensionRegistry`, `declarative_mappings`, custom `CodecHook`s, `ResourceLimits { max_nesting_depth: 500, max_array_length: 65_536, max_frame_bytes, max_decompressed_bytes }`) and `Engine::builder()` (adds native `StoragePort`, `LockBackupPort`, `IdentityPort`, `ClockPort` injection + `CustomAdapter` registration; zero global mutable singletons).
-  - **Structured Options, Events & Errors (`#[non_exhaustive]`):** `ConvertOptions` (`dry_run`), `SyncOptions` (`dry_run`, cooperative `CancellationToken` / deadline budget), `RedactOptions`, `HandoffOptions`, `StreamFrameReader` (bounded-memory EOF-tolerant line reader emitting `StreamFrame` or `IncompleteTail`), `SyncEvent` (`Discovered`, `Deferred`, `CompactionEpochAdvanced`, `ConflictBranched`, `Committed`, `RolledBack`, `IncompleteTail`), `HealthReport`, and `Error { kind: ErrorKind, code, message, path, recoverable }` (`ValidationError`, `IoError`, `LockContentionDeferred`, `ConflictError`, `RequiredExtensionRefusal`, `StrictLosslessRefusal`, `IntegrityMismatchError`, `ResourceLimitExceeded`, `CodecError`).
-  - **Ergonomic Methods:** `parse_session`, `parse_stream_frame`, `serialize_session`, `validate_session`, `validate_manifest`, `decode_native`, `encode_native`, `convert_session`, `plan_delta_sync`, `apply_sync_plan`, `sync_once`, `sync_hook_event`, `watch_sessions`, `query_transcript`, `extract_permission_events`, `filter_entries`, `diff_sessions`, `build_handoff`, `redact_session`, `discover_sessions`, `diagnose_environment`, `create_backup`, `verify_backup`, `rollback_backup`, and `list_backups`.
-- **Generated WASM SDK (`packages/agent-session-wasm/`, Zero Hand-Written JS/TS):**
-  - Rust `xtask` + `wasm-bindgen`/`tsify` emit strongly typed `.d.ts` definitions and dual ESM/CJS WASM loaders exposing:
-    - Reusable in-memory instance handles **`SessionRegistry`** (stage offline extension manifests/crosswalks once cleanly per caller) and **`StreamDecoder`** (chunked incremental `.jsonl` frame decoder returning parsed frames plus byte-offset watermarks on `IncompleteTail`).
-    - Pure stateless SDK functions mirroring Section 6.1 Profile A: `validateSession`, `validateStreamFrame`, `validateManifest`, `decodeNativeTranscript`, `encodeNativeTranscript`, `convertSession`, `planDeltaSync`, `queryTranscript`, `extractPermissionEvents`, `filterEntries`, `diffSessions`, `buildHandoff`, and `redactSession`.
+All foreign-language SDKs are **purely CI-generated artifacts** produced from the canonical Rust library facade (`agent-session`) by Rust `xtask`, `wasm-bindgen`, `napi-rs`, `PyO3`, `maturin`, and `tsify` into gitignored build directories (`dist/`, `target/`, `wheels/`), with **zero hand-written non-Rust runtime code committed in git**:
+
+1. **Rust Library Crate (`agent-session` on `crates.io` & `docs.rs`):**
+   - **Cargo Feature Matrix & Sync-by-Default Concurrency:** `agent-session` (`default-features = false`, **`portable`**) compiles sans-I/O and `wasm32`-clean; default **`native`** adds storage, adapters, and synchronous `Engine::sync_once`/`sync_hook_event` with zero `tokio` runtime requirement; **`watch`** / **`mcp-embed`** opt into filesystem watch streams (`SyncEvent`) and in-process `tokio`-backed MCP routing (`McpRouter`). `cargo add agent-session` links zero CLI/TUI crates; `cargo install agent-session-cli` (or `cargo-dist` prebuilt releases) installs the standalone CLI/TUI/MCP binary.
+   - **Core Rust Surface:** `PortableEngine::builder()` (offline `ExtensionRegistry`, `declarative_mappings`, `CodecHook`, `ResourceLimits { max_nesting_depth: 500, max_array_length: 65_536, max_frame_bytes, max_decompressed_bytes }`); `Engine::builder()` (injectable `StoragePort`, `LockBackupPort`, `IdentityPort`, `ClockPort` + `CustomAdapter`); `#[non_exhaustive]` options/events/errors (`ConvertOptions { dry_run, .. }`, `SyncOptions { dry_run, .. }`, `RedactOptions`, `HandoffOptions`, `StreamFrameReader`, `HealthReport`, `SyncEvent` [`Discovered`, `Deferred`, `CompactionEpochAdvanced`, `ConflictBranched`, `Committed`, `RolledBack`, `IncompleteTail`], and 9-variant `Error`/`ErrorKind` [`ValidationError`, `IoError`, `LockContentionDeferred`, `ConflictError`, `RequiredExtensionRefusal`, `StrictLosslessRefusal`, `IntegrityMismatchError`, `ResourceLimitExceeded`, `CodecError`]); and full methods (`parse_session`, `parse_stream_frame`, `serialize_session`, `validate_session`, `validate_manifest`, `decode_native`, `encode_native`, `convert_session`, `plan_delta_sync`, `apply_sync_plan`, `sync_once`, `sync_hook_event`, `watch_sessions`, `query_transcript`, `extract_permission_events`, `filter_entries`, `diff_sessions`, `build_handoff`, `redact_session`, `discover_sessions`, `diagnose_environment`, `create_backup`, `verify_backup`, `rollback_backup`, `list_backups`).
+2. **Python Native Library (`agent-session` on PyPI via `PyO3` + `maturin` + `pyo3-stub-gen`):**
+   - Pure-Rust crate (`bindings/agent-session-py`) built into `abi3` native wheels covering **both Profile A & Profile B** at native Rust speed (`PortableEngine`, `Engine`, `StreamFrameReader`, `sync_once`, `diagnose_environment`, `redact_session`, iterator-based `watch_sessions`), releasing the Python GIL during I/O, mapping `ErrorKind` variants cleanly to typed Python exceptions with zero process-global signal handlers or panics, and generating `.pyi` type stubs & `py.typed` automatically during build with zero `.py` library files in git.
+3. **Unified Isomorphic & Native npm Package (`@exadev/agent-session` via `wasm-bindgen` + `napi-rs` + `tsify` + `xtask`):**
+   - Single CI-generated npm package built from `bindings/agent-session-wasm` + `bindings/agent-session-napi` using conditional `package.json` `"exports"` so callers consume one package with maximum portability and zero duplicated logic:
+     - **`"@exadev/agent-session"` (`"."` — 100% isomorphic Profile A default):** `"browser"`, `"worker"`, `"workerd"`, and `"deno"` conditions resolve to the pure `wasm-bindgen` sans-I/O bundle (`dist/wasm/`, zero `node:*` imports, bundler-safe across `webpack`/`esbuild`/`vite`), while `"node"`, `"bun"`, and `"default"` resolve to generated N-API Profile A bindings with WASM fallback (`dist/isomorphic-node/`), exposing identical TypeScript signatures (`SessionRegistry`, `StreamDecoder`, `validateSession`, `validateStreamFrame`, `validateManifest`, `decodeNativeTranscript`, `encodeNativeTranscript`, `convertSession`, `planDeltaSync`, `queryTranscript`, `extractPermissionEvents`, `filterEntries`, `diffSessions`, `buildHandoff`, `redactSession`).
+     - **`"@exadev/agent-session/native"` (`"./native"` — Node 22+ & Bun Profile B):** Resolves to prebuilt `.node` native addon binaries (`napi-rs`) exposing full OS storage, locking, SQLite WAL/`.jsonl.zst` adapters, backup/rollback, and filesystem watch streams (`Engine`, `discoverSessions`, `diagnoseEnvironment`, `syncOnce`, `watchSessions`, `createBackup`, `rollbackBackup`) in-process without subprocess overhead or host-aborting signal handlers.
+     - **`"@exadev/agent-session/wasm"` (`"./wasm"` — explicit portable WASM escape hatch):** Forces pure sans-I/O WASM execution even inside Node 22+ or Bun for deterministic sandboxing.
+4. **Isomorphic Sibling Library Packages (`trilean`, `crossmap`, `agent-perms`, `agent-comms`):**
+   - **`ExaDev/trilean` (`@exadev/trilean` + PyPI `trilean` + Cargo `trilean`):** Published on npm as a **100% isomorphic single `wasm-bindgen` package** across browser, edge workers, Deno, Bun, and Node (`pathMatches`, `startsWith`, `endsWith`, `anyMatch`, `allMatch`, `evaluate`), plus native `PyO3`+`maturin` Python wheels (`abi3` + generated `.pyi`).
+   - **`ExaDev/crossmap` (`@exadev/crossmap` + PyPI `crossmap` + Cargo `crossmap`):** Published on npm as a **100% isomorphic single `wasm-bindgen` package** across all JS runtimes, plus native `PyO3`+`maturin` Python wheels (`abi3` + generated `.pyi`).
+   - **`ExaDev/agent-permissions` (`agent-perms`):** Retains **100% isomorphic sans-I/O `wasm-bindgen` npm exports** (`parsePolicy`, `evaluateToolCall`, `extractPermissionEvents`, `replayCalls`, `suggestRules`) generated purely from `crates/agent-perms-core`, alongside standalone native `agent-perms` Rust CLI binaries.
+   - **`ExaDev/agent-comms` (`@exadev/agent-comms` / `agent-comms`):** Exposes an **isomorphic `"./protocol"` `wasm-bindgen` subpath** (mesh envelope & `agent_session_id` pointer parsing/formatting anywhere) alongside native `napi-rs` host-plugin entrypoints (`piExtension`/`default`, `AgentCommsPlugin`).
 
 ---
 
 ## 3. Cross-Repository Implementation Plans
 
-### 3.1 `ExaDev/trilean` (Pure-Rust Refactor + Predicate Extensions + Canonical Schema URL)
+**Cross-Repo Language & Release Standard:** All seven source repositories (`ExaDev/agent-session`, `ExaDev/trilean`, `ExaDev/crossmap`, `Mearman/hookloom`, `ExaDev/agent-permissions`, `ExaDev/agent-comms`, `ExaDev/agent-shim`) converge on **100% pure Rust** source trees (with one explicitly scoped exception: `ExaDev/agent-comms`'s browser web console SPA in `src/bridges/user/web/frontend`). Rust sibling repositories link `trilean`, `crossmap`, and `agent-session` directly as native Cargo dependencies (no internal WASM hop); Rust `xtask`, `cocogitto`, `release-plz`, and `cargo-dist` automate schema emission, `abi3` PyO3 wheels, `wasm-bindgen`/`napi-rs` npm packages, and standalone binaries without hand-written JS/TS/Python build/maintenance scripts.
 
-- **Pure-Rust Refactor:**
-  - Eliminate hand-authored runtime logic in `packages/{trilean,trilean-regex,trilean-sql,trilean-linear}`: keep Rust crates (`trilean-eval`, `trilean-json-shape`, `trilean-regex`, `trilean-sql` if SQL guard moves into a workspace crate) as the sole runtime implementation.
-  - Extend `crates/wasm-npm` + `rust/xtask` to generate the full npm package surface (`dist/`, generated `.d.ts`, thin generated WASM bootstrap) purely from Rust build outputs.
+### 3.1 `ExaDev/trilean` (100% Pure Rust + Predicate Extensions + Canonical Schema URL)
+
+- **Pure-Rust Consolidation & Multi-Language Generation:**
+  - Eliminate all hand-authored runtime source in `packages/{trilean,trilean-regex,trilean-sql,trilean-linear}`: make Rust workspace crates (`trilean-eval`, `trilean-json-shape`, `trilean-regex`, `trilean-sql`) the single source of truth.
+  - Extend `rust/xtask` + `crates/wasm-npm` to generate the **100% isomorphic `@exadev/trilean`** npm package (`wasm-bindgen` + `tsify`, zero `node:*` imports, generated `.d.ts` + `.wasm` + conditional `package.json`), and add pure-Rust `crates/trilean-py` (`PyO3` + `maturin` `abi3` + `pyo3-stub-gen`) for PyPI wheels + `.pyi` stubs.
 - **Predicate & Expression Extensions for `crossmap` / `agent-session`:**
-  - Add glob/path matching operators (`pathMatches`, `startsWith`, `endsWith`), set/array quantifiers (`anyMatch`, `allMatch`) in `trilean-eval/src/tree.rs` so `crossmap` element gates and `agent-session` search/redaction/sync predicates evaluate without imperative JS callbacks.
+  - Add glob/path matching operators (`pathMatches`, `startsWith`, `endsWith`) and set/array quantifiers (`anyMatch`, `allMatch`) in `trilean-eval/src/tree.rs` so `crossmap` element gates and `agent-session` search/redaction/sync predicates evaluate without imperative host callbacks.
   - Keep strict `MAX_NESTING_DEPTH = 500`, `MAX_ARRAY_LENGTH = 65_536`, `float_roundtrip`, and RFC 8785 canonical JSON emission.
 - **Canonical Schema URL Standardization:**
   - Commit `schemas/trilean.schema.json` in `ExaDev/trilean` generated directly by `rust/xtask/src/schemas.rs`.
-  - Change `published_schema()` `$id` from `https://cdn.jsdelivr.net/npm/trilean@{version}/schemas/trilean.schema.json` to **`https://raw.githubusercontent.com/ExaDev/trilean/main/schemas/trilean.schema.json`** across schema, docs, and conformance checks (keep release tags & npm tarball artifact uploads intact for consumers wanting tag pins).
+  - Change `published_schema()` `$id` from `https://cdn.jsdelivr.net/npm/trilean@{version}/schemas/trilean.schema.json` to **`https://raw.githubusercontent.com/ExaDev/trilean/main/schemas/trilean.schema.json`** across schema, docs, and conformance checks (keep release tags & tarball asset uploads intact for tag-pinned consumers).
   - Do **not** register `trilean.schema.json` as an auto-matched `fileMatch` entry in SchemaStore (it is an embeddable predicate grammar lacking root `"$schema"`).
 
-### 3.2 `ExaDev/crossmap` (Pure-Rust Refactor + Engine Extensions + SchemaStore)
+### 3.2 `ExaDev/crossmap` (100% Pure Rust + Engine Extensions + SchemaStore)
 
-- **Pure-Rust Refactor:**
-  - Refactor `bindings/crossmap-wasm/js/*.js` and `bindings/crossmap-py/python/crosswalk_codec/*.py` so zero mapping or validation logic stays in JS/Python: make `crates/crossmap` and `crates/crossmap-cli` (`default-features = false` pure core) authoritative, with `wasm-npm`/PyO3 emitting minimal generated bindings.
-  - Upgrade `trilean` and `json-shape` dependencies in `rust/Cargo.toml` to the new pure-Rust `ExaDev/trilean` crates (`trilean-eval` + `trilean-json-shape`).
+- **Pure-Rust Consolidation & Multi-Language Generation:**
+  - Delete hand-authored mapping/binding glue in `bindings/crossmap-wasm/js/*.js`, `bindings/crossmap-py/python/crosswalk_codec/*.py`, and legacy TS wrappers: make `crates/crossmap` (`default-features = false` pure core) and `crates/crossmap-cli` authoritative.
+  - Upgrade `rust/xtask` to CI-generate the **100% isomorphic `@exadev/crossmap`** npm package (`wasm-bindgen` + `tsify`) and `crates/crossmap-py` (`PyO3` + `maturin` `abi3` + `pyo3-stub-gen`) for PyPI wheels + `.pyi` stubs with zero committed `.js`/`.py` library source.
+  - Upgrade `trilean` and `json-shape` dependencies in `rust/Cargo.toml` to the updated pure-Rust `ExaDev/trilean` crates (`trilean-eval` + `trilean-json-shape`).
 - **Format & Codec Extensions for `agent-session`:**
   - Extend `rust/crates/crossmap/src/{crosswalk.rs,executor.rs,ops/,validate.rs}` with:
     1. **Lossless Unmapped Residue Capture (`residue` / `keep_unmapped`):** Bidirectional capture of unmapped sibling properties into `EntryOrigin.extra_fields` and deterministic replay on inverse decode.
@@ -119,41 +130,60 @@ agent-session/
   - Update `README.md`, `docs/format.md`, `docs/usage.md`, and `packages/crossmap/test/fixtures/consignment.crosswalk.json` (plus formalize `*.crosswalk.json` filename glob).
   - Verify SchemaStore `node ./cli.js check` Ajv resolution against the external `trilean.schema.json` `$ref`; if SchemaStore CI disallows cross-origin `$ref` lookup during schema validation, generate and commit an `xtask`-verified self-contained `schemas/crossmap.bundled.schema.json` (inlining `trilean` `$defs` via automated diff guard) and point `catalog.json` to that verified artifact during `N11`.
 
-### 3.3 `Mearman/hookloom` (In-Process WASM SDK Integration + Lifecycle Sync + SchemaStore)
+### 3.3 `Mearman/hookloom` (Pure-Rust Rewrite + Native Cargo Linkage + SchemaStore)
 
-- **WASM SDK Integration:** Add dependency on the Rust-generated `agent-session-wasm` SDK npm package so `hookloom` calls pure sans-I/O `agent-session` logic synchronously/in-process in Node 22+ (reusing an instance-scoped `SessionRegistry` handle cleanly across multi-hook dispatches in daemon mode) without spawning subprocesses for transcript inspection.
-- **Unify Both Claude-Only Transcript Readers:**
-  - Replace hardcoded Claude JSONL parsing in [`src/examples/transcript.ts`](https://github.com/Mearman/hookloom/blob/main/src/examples/transcript.ts) (used by `src/examples/browser-close.ts`) **and** [`src/dispatch/repeat.ts`](https://github.com/Mearman/hookloom/blob/main/src/dispatch/repeat.ts) (`latestToolCall` for `dropStalledStop`) with calls into the `agent-session-wasm` SDK (`decodeNativeTranscript` + `queryTranscript`), enabling cross-harness hook evaluation across `claude`, `codex`, and `antigravity`.
+- **100% Pure-Rust Rewrite (`crates/{hookloom-core,hookloom-cli,hookloom-xtask}`):**
+  - Replace all TypeScript/Node runtime and build scripts (`src/*.ts`, `scripts/write-schema.ts`, `package.json` runtime code) with a single pure-Rust workspace producing the native `hookloom` binary (distributed via `cargo-dist` release artifacts + thin platform binary npm wrapper if desired) and Rust `xtask` schema emitter.
+  - Link `agent-session` directly as a **native Cargo dependency** (`agent-session` default `native` features for local CLI/daemon dispatch; `agent-session` `portable` inside sans-I/O unit-test suites), calling `Engine` / `PortableEngine` synchronously in-process with zero WASM overhead and zero subprocess spawning for transcript inspection.
+- **Unify Both Claude-Only Transcript Parsers:**
+  - Replace legacy Claude JSONL parsing in `src/examples/transcript.ts` (used by `browser-close`) and `src/dispatch/repeat.ts` (`latestToolCall` for `dropStalledStop`) directly inside the new Rust crates with `Engine::decode_native` + `query_transcript`, reusing an instance-scoped `Engine` / `ExtensionRegistry` across daemon hook invocations across `claude`, `codex`, and `antigravity`.
 - **Canonical `session.id` State Keying & `x-hookloom` Extension:**
-  - Upgrade `src/dispatch/state.ts::sessionKey` so when a canonical Agent Session cursor index binds `(harness, native_session_id)` $\to$ canonical `session.id`, `repeat`, `pressure` (`src/examples/pressure.ts`), and `dropStalledStop` records persist across harness switches under canonical session identity.
-  - Define and validate `x-hookloom.agent-session-ext.json` (`CustomEntry` `custom_type: "x-hookloom.event.v1"`, `harness_state["x-hookloom"]`).
+  - Upgrade `hookloom-core` state key derivation so `(harness, native_session_id)` $\to$ canonical `session.id` cursor bindings preserve `repeat`, `pressure`, and `dropStalledStop` records across harness switches under canonical session identity.
+  - Emit and validate `x-hookloom.agent-session-ext.json` (`CustomEntry` `custom_type: "x-hookloom.event.v1"`, `harness_state["x-hookloom"]`).
 - **Lifecycle Delta Sync Triggers Respecting Harness Timing Contracts:**
-  - Ship a built-in example hook (`src/examples/agent-session-sync.ts`) attaching to `Stop`, `PostCompact`, `SubagentStop`, `PostInvocation`, and `SessionStart`.
-  - Use `async: true` on Claude Code/Codex where supported; for `SessionEnd` (`1.5s` Claude cap / `3s` Codex shutdown cap in `src/events.ts`) and Antigravity (`synchronous only`, 30s default, strict camelCase protojson exit `0`), enqueue a fire-and-forget detached `agent-session sync --hook-event` child (`detached: true`, `stdio: 'ignore'`, unref'd handle under a strict `<50ms` dispatch budget) and return `{}` immediately without blocking tight shutdown windows.
-- **Canonical Schema URL & SchemaStore:** Update `scripts/write-schema.ts` to emit `$id: https://raw.githubusercontent.com/Mearman/hookloom/main/schemas/registry.schema.json`, commit `schemas/registry.schema.json` (verifying byte-equality in CI), update `README.md` (removing `unpkg.com`), and register `**/hookloom/registry.json` in SchemaStore.
+  - Ship a built-in `agent-session-sync` hook module attaching to `Stop`, `PostCompact`, `SubagentStop`, `PostInvocation`, and `SessionStart`.
+  - Use async hook signaling on Claude Code/Codex where supported; for `SessionEnd` (`1.5s` Claude cap / `3s` Codex shutdown cap) and Antigravity (`synchronous only`, 30s default, strict camelCase protojson exit `0`), either execute a bounded non-blocking in-process flush or spawn a detached background `agent-session sync --hook-event` process with uninherited stdio in `<5ms` Rust dispatch latency and return `{}` immediately without violating tight shutdown windows.
+- **Canonical Schema URL & SchemaStore:** Replace `scripts/write-schema.ts` with Rust `xtask` emitting committed `schemas/registry.schema.json` with `$id: https://raw.githubusercontent.com/Mearman/hookloom/main/schemas/registry.schema.json` (CI-diff-guarded), update `README.md` (removing `unpkg.com`), and register `**/hookloom/registry.json` in SchemaStore.
 
-### 3.4 `ExaDev/agent-permissions` (Schema URL Alignment + Multi-Harness Replay via WASM SDK)
+### 3.4 `ExaDev/agent-permissions` (Pure-Rust Rewrite + Isomorphic `agent-perms` SDK + SchemaStore)
 
+- **Pure-Rust Workspace + Isomorphic npm SDK Preservation:**
+  - Rewrite the TypeScript CLI/policy engine (`src/**/*.ts`, `tsdown.config.ts`) into a 100% pure-Rust workspace:
+    - `crates/agent-perms-core`: Sans-I/O policy evaluator, classifier, replay analyzer, and rule suggester linking `trilean` (`trilean-eval`) and `agent-session` (`default-features = false`, `portable`) directly as native Cargo crates.
+    - `crates/agent-perms-cli` + `crates/agent-perms-xtask`: Native `agent-perms` CLI binary linking `agent-session` (`native`) plus Rust schema generator.
+    - `bindings/agent-perms-wasm`: Pure-Rust `wasm-bindgen` + `tsify` crate generating the **100% isomorphic `agent-perms` npm library** (`dist/wasm/`, `.d.ts`) into gitignored CI build outputs so JS/edge consumers retain zero-dependency browser/worker/Deno/Bun/Node API compatibility with zero committed TS/JS files in git.
 - **Canonical Schema URL & SchemaStore Migration:**
-  - Keep existing `$id` (`https://raw.githubusercontent.com/ExaDev/agent-permissions/main/agent-permissions.schema.json`) in `tsdown.config.ts`, update `README.md` (currently using `releases/latest/download/...`), `.agents/permissions.json`, `spec/examples/*.json`, and `src/test/schema-artifact.test.ts` to reference the single raw GitHub URL (preserving release-asset uploads for tag-pinned consumers).
+  - Keep existing `$id` (`https://raw.githubusercontent.com/ExaDev/agent-permissions/main/agent-permissions.schema.json`) emitted directly by `agent-perms-xtask`, update `README.md` (currently using `releases/latest/download/...`), `.agents/permissions.json`, `spec/examples/*.json`, and Rust conformance tests to reference the single raw GitHub URL (preserving `cargo-dist` release-asset uploads for tag-pinned consumers).
   - Fix stale `SchemaStore` `catalog.json` entry #1576 (`Mearman/agent-permissions` $\to$ `ExaDev/agent-permissions`).
 - **Taxonomy & Cross-Harness Replay Alignment:**
-  - Align `PermissionBehavior` (`allow`/`ask`/`deny`), `PermissionMode`, and `CanonicalToolName` tables between `src/compat/enums.ts` and `agent-session`'s `PermissionEventEntry` (`allow`, `action`, `scope`, `rule_source`, `user_deny_instruction`, plus `EntryBase.annotations` for prompt/ask nuance), mode-transition metadata, and `CanonicalToolName`.
-  - Upgrade `src/replay.ts` (`parseTranscript`, `replayCalls`, `suggestRules`) to consume the `agent-session-wasm` SDK (`extractPermissionEvents`) alongside pure-Rust `trilean` WASM (`PredicateNodeSchema`), replacing fragile English string matching on Claude `tool_result` errors with normalized `PermissionEventEntry` + `ToolExecutionEntry` outcomes across all 7 harnesses.
+  - Align `PermissionBehavior` (`allow`/`ask`/`deny`), `PermissionMode`, and `CanonicalToolName` enums between `agent-perms-core` and `agent-session`'s `PermissionEventEntry` (`allow`, `action`, `scope`, `rule_source`, `user_deny_instruction`, plus `EntryBase.annotations` for prompt/ask nuance), mode-transition metadata, and `CanonicalToolName`.
+  - Upgrade transcript replay & rule suggestion (`extract_permission_events` + `trilean` evaluation), replacing fragile English string matching on Claude `tool_result` errors with normalized `PermissionEventEntry` + `ToolExecutionEntry` outcomes across all 7 harnesses.
 
-### 3.5 `ExaDev/agent-comms` (Mesh Envelope Alignment + Handoff Pointers + Secret Scrubbing Contract)
+### 3.5 `ExaDev/agent-comms` (Pure-Rust Core + `napi-rs` Host-Plugin Entrypoints + Scoped Web Console Exception)
 
-- **Extension & Envelope Contract:** Define `x-agent-comms.agent-session-ext.json` binding `agent-comms` `RoomMessage`, `DmMessage`, `DeliveryEvent` (`Direct` / `Relayed` / `Queued` delivery statuses across `SentRoomMessage` / `SentDm`), peer certificate fingerprint / SEC1 `deviceId`, and petnames cleanly onto `InterAgentMessageEntry` (`kind: "inter_agent_message"`), provenance `EntryOrigin.extra_fields` / `annotations`, and `harness_state["x-agent-comms"]`.
-- **Canonical Session Handoff Pointers:** Extend `IdentitySlot` (`src/core/identity-store.ts`) and peer/DM metadata envelopes with optional `agent_session_id` and `stream_id` fields so agents collaborating over the mesh can exchange canonical session pointers and pull context through `agent-session`'s read-only `session_handoff` MCP tool without flooding mesh frames.
-- **Secret Isolation Guarantee:** Publish machine-readable regex/token patterns for `agent-comms` connection codes, account invite strings, and passphrase markers so `agent-session-core`'s redactor scrubs any leaked mesh credentials before MCP/share output.
+- **Pure-Rust Core Completion & Single Scoped TS Exception:**
+  - Complete migration of all remaining Node/TypeScript core, CLI, MCP, and bridge orchestration into the existing `rust/` workspace (`agent-comms` crates directly linking `agent-session` via Cargo), removing TypeScript daemon/bridge logic from git.
+  - **Explicitly Scoped TS Exception:** The browser web console SPA (`src/bridges/user/web/frontend`) remains in TypeScript/Vite as static UI assets embedded/served by the Rust web server — keeping non-Rust code strictly isolated to browser presentation UI.
+- **Direct In-Process `napi-rs` JS/TS Host-Plugin Entrypoints (Not MCP-Only, No Install-Time Stdio Shim):**
+  - Add pure-Rust `bindings/agent-comms-napi` (`napi-rs`) inside the `agent-comms` workspace to expose native in-process JS/TS-compatible plugin entrypoints directly loadable by Pi and OpenCode without spawning CLI subprocesses or requiring MCP-only integration:
+    - **Pi Extension Entrypoint (`default` / `piExtension`):** Exports an `ExtensionAPI`-compatible factory (`pi.registerTool`, `pi.on`, `pi.sendMessage`, `uiCtx.setStatus`, `uiCtx.notify`) bridging host JS objects and `napi::threadsafe_function::ThreadsafeFunction` callbacks cleanly to the in-process Rust TCP/mesh actor.
+    - **OpenCode Plugin Entrypoint (`AgentCommsPlugin`):** Exports the native OpenCode plugin hook returning live callbacks bridging `client.tui.appendPrompt`, `submitPrompt`, `session.prompt`, and session lifecycle events directly in-process.
+    - **Isomorphic Protocol Subpath (`"./protocol"`):** Pure-Rust `wasm-bindgen` + `tsify` bundle exporting zero-I/O mesh envelope & `agent_session_id` pointer parsing/formatting cleanly across browser (including `web/frontend`), edge workers, Deno, Bun, and Node.
+    - **Strict In-Process Host Safety Contract (Node 22+ & Bun):** `bindings/agent-comms-napi` and linked Rust crates **must** install zero `ctrlc` or OS signal handlers, perform zero `std::process::exit` / `abort` calls, catch all Rust panics across `napi` boundaries into typed JS `Error`s, and run background tokio mesh tasks on an isolated non-blocking runtime cleanly torn down on plugin `dispose` without keeping the host event loop pinned.
+- **Extension, Handoff Pointers & Secret Scrubbing Contract:**
+  - Define `x-agent-comms.agent-session-ext.json` binding `RoomMessage`, `DmMessage`, `DeliveryEvent` (`Direct` / `Relayed` / `Queued` across `SentRoomMessage` / `SentDm`), peer SEC1 `deviceId`/certificate fingerprints, and petnames cleanly onto `InterAgentMessageEntry` (`kind: "inter_agent_message"`), `EntryOrigin.extra_fields`/`annotations`, and `harness_state["x-agent-comms"]`.
+  - Extend `IdentitySlot` and peer/DM envelopes with optional `agent_session_id` and `stream_id` fields for read-only `session_handoff` MCP recall, and publish machine-readable connection-code/passphrase scrubbing patterns consumed by `agent-session-core`'s redactor.
 
-### 3.6 `ExaDev/agent-shim` (Multi-Identity Contract + Canonical Schema URLs + Shared Pure Core)
+### 3.6 `ExaDev/agent-shim` (100% Pure Rust + Multi-Identity Contract + Canonical Schema URLs)
 
-- **Canonical Schema URLs & SchemaStore:** Update `rust/crates/agent-shim-core/src/config_schemas.rs` schema `$id` prefix from `https://github.com/ExaDev/agent-shim/schema/...` to **`https://raw.githubusercontent.com/ExaDev/agent-shim/main/schema/<Name>.schema.json`** across all 22 exported schema definitions (starting with `PortableConfig.schema.json`, `GlobalConfig.schema.json`, and `Identity.schema.json`), preserving CI's `git diff --exit-code schema/` freshness check and registering unambiguous config globs in SchemaStore.
+- **100% Pure-Rust Consolidation:**
+  - Remove remaining TypeScript/Node shim wrappers (`src/agents/read.ts`, npm wrapper scripts) so `rust/crates/{agent-shim-core,agent-shim-cli,agent-shim-bridge,agent-shim-xtask}` (`rust-version = "1.99.1"`) comprise the entire source codebase, with `cargo-dist` distributing prebuilt binaries (plus optional generated thin platform-binary npm launcher if CLI npm installability is preserved).
+- **Canonical Schema URLs & SchemaStore:**
+  - Update `rust/crates/agent-shim-core/src/config_schemas.rs` schema `$id` prefix from `https://github.com/ExaDev/agent-shim/schema/...` to **`https://raw.githubusercontent.com/ExaDev/agent-shim/main/schema/<Name>.schema.json`** across all 22 exported schema definitions (`PortableConfig.schema.json`, `GlobalConfig.schema.json`, `Identity.schema.json`, and 19 sibling schemas), preserving CI's `git diff --exit-code schema/` freshness check and registering unambiguous config globs in SchemaStore.
 - **Identity & Transcript Contract Sharing:**
   - Guarantee Keychain path immutability (`~/.agent-shim/identities/<id>`, `~/.claude-use`) and farm symlink discovery rules in `agent-session-store`.
   - Expose optional `AGENT_SHIM_IDENTITY_ID`, `CLAUDE_CONFIG_DIR`, and `CLAUDE_CODE_TASK_LIST_ID` hints cleanly to `agent-session-adapters`.
-  - Refactor duplicated Claude transcript parsing (`agent-shim-core` & `src/agents/read.ts`) to depend programmatically on `agent-session` (`default-features = false`, or directly `agent-session-core` / `agent-session-codecs`) and the `agent-session-wasm` SDK where Node hosts run, keeping `bridge-session` (`cse_` Remote Control join) extensions cleanly layered on top.
+  - Refactor duplicated Claude transcript parsing in `agent-shim-core` to depend directly via Cargo on `agent-session` (`default-features = false` or `native`), keeping `bridge-session` (`cse_` Remote Control join) extensions cleanly layered on top.
 
 ### 3.7 `SchemaStore/schemastore` (via `Mearman/schemastore` Fork)
 
@@ -187,14 +217,14 @@ Validation workflow required in `Mearman/schemastore` (with matching positive/ne
 ```mermaid
 flowchart TD
     N01["N01: agent-session Schemas on main"]
-    N02["N02: trilean Pure-Rust + Raw Schema"]
+    N02["N02: trilean Pure-Rust + Isomorphic SDKs"]
     N03["N03: agent-shim Identity + Raw Schemas"]
 
-    N04["N04: crossmap Pure-Rust + Extensions + Raw Schema"]
+    N04["N04: crossmap Pure-Rust + Isomorphic SDKs"]
     N05["N05: agent-session Schema and IR Core Crates"]
-    N06["N06: agent-permissions Taxonomy + Raw URL"]
-    N07["N07: agent-comms Envelopes + x-agent-comms"]
-    N08["N08: hookloom Registry Schema + x-hookloom"]
+    N06["N06: agent-permissions Taxonomy + Core Scaffold"]
+    N07["N07: agent-comms Envelopes + Protocol + x-agent-comms"]
+    N08["N08: hookloom Rust xtask Schema + x-hookloom"]
 
     N09["N09: agent-session Mapper Crate"]
     N10["N10: agent-session Store, Injectable Ports, Backups"]
@@ -205,23 +235,23 @@ flowchart TD
 
     N14["N14: Native Adapters: Codex, Claude, Pi"]
     N15["N15: Native Adapters: AGY, T3, Strix, Kilo"]
-    N16["N16: agent-session-wasm Programmatic WASM SDK"]
+    N16["N16: bindings/agent-session-wasm Sans-I/O Core"]
 
     N17["N17: agent-session-sync Delta Orchestrator"]
     N18["N18: agent-session-mcp Stdio + Embeddable Server"]
-    N19["N19: agent-permissions WASM Replay Upgrade"]
-    N20["N20: agent-shim Core/WASM Codec Adoption"]
 
-    N21["N21: agent-session Public Rust Facade Library Crate"]
-    N22["N22: agent-session-tui Surface"]
-    N23["N23: agent-comms Handoff Pointers + Replay"]
+    N19["N19: agent-session Public Rust Facade Library"]
+    N20["N20: agent-session-tui Surface"]
 
-    N24["N24: agent-session-cli Thin Unified Binary Shell"]
+    N21["N21: Isomorphic npm + napi + PyO3 SDK Assembler"]
+    N22["N22: agent-session-cli Thin Unified Binary Shell"]
+    N23["N23: agent-permissions Pure-Rust + Isomorphic WASM"]
+    N24["N24: agent-shim Pure-Rust Consolidation + Core Sync"]
+    N25["N25: hookloom Pure-Rust Rewrite + Native Hooks"]
+    N26["N26: agent-comms Mesh + napi-rs Host Plugins + SPA"]
 
-    N25["N25: hookloom WASM Transcript + Sync Hooks"]
-
-    N26["N26: Cross-Repo E2E Conformance, SDK and Fault Tests"]
-    N27["N27: Pure-Rust Crates, SDK, Binaries, Final CI"]
+    N27["N27: Cross-Repo E2E, SDK, Host-Plugin, Fault Tests"]
+    N28["N28: Pure-Rust Multi-Channel Release + Final CI"]
 
     N01 --> N05
     N01 --> N06
@@ -230,11 +260,11 @@ flowchart TD
     N01 --> N11
 
     N02 --> N04
-    N02 --> N19
+    N02 --> N06
 
     N03 --> N10
     N03 --> N11
-    N03 --> N20
+    N03 --> N24
 
     N04 --> N09
     N04 --> N11
@@ -244,9 +274,9 @@ flowchart TD
     N05 --> N16
 
     N06 --> N11
-    N06 --> N19
+    N06 --> N23
 
-    N07 --> N23
+    N07 --> N26
 
     N08 --> N11
     N08 --> N25
@@ -258,11 +288,10 @@ flowchart TD
     N10 --> N14
     N10 --> N15
 
-    N11 --> N27
+    N11 --> N28
 
     N12 --> N14
     N12 --> N16
-    N12 --> N20
 
     N13 --> N15
     N13 --> N16
@@ -272,34 +301,31 @@ flowchart TD
     N15 --> N17
     N15 --> N18
 
-    N16 --> N19
-    N16 --> N20
-    N16 --> N23
-    N16 --> N25
+    N16 --> N21
+    N16 --> N27
 
-    N17 --> N21
-    N17 --> N22
+    N17 --> N19
+    N17 --> N20
 
-    N18 --> N21
-    N18 --> N23
+    N18 --> N19
 
+    N19 --> N21
+    N19 --> N22
+    N19 --> N23
+    N19 --> N24
+    N19 --> N25
     N19 --> N26
-    N20 --> N26
 
-    N21 --> N24
-    N21 --> N26
+    N20 --> N22
 
-    N22 --> N24
-    N22 --> N26
-
-    N23 --> N26
-
-    N24 --> N25
-    N24 --> N26
-
-    N25 --> N26
-
+    N21 --> N27
+    N22 --> N27
+    N23 --> N27
+    N24 --> N27
+    N25 --> N27
     N26 --> N27
+
+    N27 --> N28
 ```
 
 ### 4.2 Authoritative Tabular Implementation DAG
@@ -307,13 +333,13 @@ flowchart TD
 | ID | Wave | Repo | Deliverable | Depends On | Key Contract / Output | Verification Gate |
 | :--- | :---: | :--- | :--- | :--- | :--- | :--- |
 | `N01` | 0 | `ExaDev/agent-session` | Publish v1.0.0 core, stream, extension schemas and `x-cursor` suite on `main` | `none` | Authoritative Draft 2020-12 schemas (`spec_version: "1.0.0"`) | `check_schema`, 16 entries, 7 blocks, 32 negative cases pass |
-| `N02` | 0 | `ExaDev/trilean` | Pure-Rust refactor, WASM pkg gen, glob/array predicate ops, `schemas/trilean.schema.json` raw URL | `none` | `trilean-eval`, `trilean-json-shape`, raw `$id`, tag pin | `cargo test`, conformance corpus, `git diff --exit-code schemas/` |
+| `N02` | 0 | `ExaDev/trilean` | Pure-Rust consolidation (`trilean-eval`, `trilean-py`), isomorphic `@exadev/trilean`, glob/array ops, raw schema URL | `none` | `trilean-eval`, `trilean-json-shape`, PyPI `.pyi`/wheels, raw `$id`, tag pin | `cargo test`, conformance corpus, WASM/PyO3 builds, `git diff --exit-code schemas/` |
 | `N03` | 0 | `ExaDev/agent-shim` | Multi-identity/symlink env contract + raw GitHub schema `$id` across 22 schemas | `none` | `CLAUDE_CONFIG_DIR`/`AGENT_SHIM_ROOT` contract; raw `$id`s | `cargo test`, schema diff guard, CI green on `main` |
-| `N04` | 1 | `ExaDev/crossmap` | Pure-Rust refactor, WASM/Py gen, residue/union/tree/codec ops, raw schema URL + `trilean` `$ref` | `N02` | Extended `crossmap` crate + `schemas/crossmap.schema.json` | `cargo test`, property round-trip & conformance corpus green |
+| `N04` | 1 | `ExaDev/crossmap` | Pure-Rust consolidation (`crossmap`, `crossmap-py`), isomorphic `@exadev/crossmap`, residue/union/tree/codec ops, raw URL + `trilean` `$ref` | `N02` | Extended `crossmap` crate, PyPI `.pyi`/wheels, `schemas/crossmap.schema.json` | `cargo test`, property round-trip, WASM/PyO3 builds & conformance green |
 | `N05` | 1 | `ExaDev/agent-session` | `agent-session-schema` and `agent-session-core` sans-I/O crates | `N01` | IR types, `$dynamicRef` + 2-pass validator, `TunnelEnvelope`, `SyncCursor` planner, redactor | `cargo test --target wasm32-unknown-unknown` & native unit/prop tests |
-| `N06` | 1 | `ExaDev/agent-permissions` | Raw URL alignment in README/docs/tests + `CanonicalToolName`/`PermissionEventEntry` map | `N01` | Consistent raw URL + canonical permission mapping table | `pnpm run check`, `pnpm run pkgcheck` green on `main` |
-| `N07` | 1 | `ExaDev/agent-comms` | `x-agent-comms` extension manifest + `InterAgentMessageEntry` & secret-scrub patterns | `N01` | `x-agent-comms.agent-session-ext.json`, handoff envelope spec | `x-agent-comms` validated against `agent-session-extension.schema.json` |
-| `N08` | 1 | `Mearman/hookloom` | Committed `schemas/registry.schema.json` (raw `$id`), `x-hookloom` extension manifest | `N01` | `schemas/registry.schema.json`, `x-hookloom.agent-session-ext.json` | `pnpm typecheck && pnpm lint:check && pnpm test` green on `main` |
+| `N06` | 1 | `ExaDev/agent-permissions` | Raw URL alignment + `CanonicalToolName`/`PermissionEventEntry` map + `agent-perms-core` scaffold linking `trilean` | `N01`, `N02` | Consistent raw URL, canonical taxonomy, `crates/agent-perms-core` crate | `cargo test`, raw-URL fixture check, conformance green on `main` |
+| `N07` | 1 | `ExaDev/agent-comms` | `x-agent-comms` extension manifest, `InterAgentMessageEntry`, `"./protocol"` spec & secret-scrub patterns | `N01` | `x-agent-comms.agent-session-ext.json`, handoff & mesh envelope spec | `x-agent-comms` validated against `agent-session-extension.schema.json` |
+| `N08` | 1 | `Mearman/hookloom` | Rust `xtask` schema emitter for `schemas/registry.schema.json` (raw `$id`) + `x-hookloom` extension manifest | `N01` | `schemas/registry.schema.json`, `x-hookloom.agent-session-ext.json` | `cargo test` + `git diff --exit-code schemas/` green on `main` |
 | `N09` | 2 | `ExaDev/agent-session` | `agent-session-mapper` crate wiring `crossmap` + `trilean` + extension manifests | `N04`, `N05` | `HarnessExtensionManifest.declarative_mappings` & `trilean` filter eval | Bidirectional `x-cursor` crosswalk & predicate unit/conformance tests |
 | `N10` | 2 | `ExaDev/agent-session` | `agent-session-store` native crate (atomic I/O, locks, SQLite/WAL, backup/rollback, injectable port traits) | `N03`, `N05` | `StoragePort`, `LockBackupPort`, `IdentityPort`, `ClockPort`, `max_decompressed_bytes` | Crash/rollback fault-injection & symlink preservation tests |
 | `N11` | 2 | `SchemaStore/schemastore` | Fork PR updating `Agent Permission Policy` & adding `Agent Session`, ext, `Crossmap`, `hookloom`, `agent-shim` | `N01`, `N03`, `N04`, `N06`, `N08` | Alphabetical `src/api/json/catalog.json` entries & fixtures | `prettier`, `typecheck`, `eslint`, `node ./cli.js check`, `node ./cli.js coverage` |
@@ -321,64 +347,67 @@ flowchart TD
 | `N13` | 3 | `ExaDev/agent-session` | `agent-session-codecs` sans-I/O DB-row & Protobuf wire-level AST codecs (AGY, T3 Code, Strix, Kilo) | `N09` | Pure codecs preserving raw wire bytes (omitted defaults & unknown fields) & V1/V2 rows | Byte-exact fixture round-trips & `wasm32` build check |
 | `N14` | 4 | `ExaDev/agent-session` | `agent-session-adapters` native adapters + `CustomAdapter` support (Codex `.jsonl.zst`, Claude, Pi) | `N10`, `N12` | Live discovery + read/write adapters on OS files | Real fixture tree round-trip + `.superseded-`/`.orphaned-` exclusion tests |
 | `N15` | 4 | `ExaDev/agent-session` | `agent-session-adapters` native adapters + `CustomAdapter` support (AGY, T3, Strix, Kilo) | `N10`, `N13` | Transactional DB + sidecar read/write adapters | SQLite WAL + coordinator snapshot + destructive-reset simulation tests |
-| `N16` | 4 | `ExaDev/agent-session` | `agent-session-wasm` full programmatic WASM SDK + Rust-generated `.d.ts`/ESM/CJS npm package | `N05`, `N09`, `N12`, `N13` | `SessionRegistry`, `StreamDecoder`, stateless SDK functions, typed error envelopes, generated `.d.ts` | `wasm32-unknown-unknown` build, zero native-I/O deps, `.d.ts` typecheck & Node smoke tests |
+| `N16` | 4 | `ExaDev/agent-session` | `bindings/agent-session-wasm` sans-I/O `wasm-bindgen` + `tsify` Profile A bindings | `N05`, `N09`, `N12`, `N13` | `SessionRegistry`, `StreamDecoder`, stateless WASM functions, typed errors, `.d.ts` | `wasm32-unknown-unknown` build, zero native-I/O deps, `.d.ts` typecheck |
 | `N17` | 5 | `ExaDev/agent-session` | `agent-session-sync` bidirectional delta sync orchestrator, hook fast-path, cancellation, `SyncEvent` watch stream | `N14`, `N15` | Echo-free `SyncCursor` engine, Strix epoch reset, conflict branching | Multi-harness property tests ($A \leftrightarrow B \leftrightarrow C$ idempotence & zero echo) |
 | `N18` | 5 | `ExaDev/agent-session` | `agent-session-mcp` read-only-by-default stdio server & embeddable `McpRouter` crate | `N14`, `N15` | `session_list`, `session_search`, `session_read`, `session_handoff`, `McpRouter` | Stdio JSON-RPC + in-process `McpRouter` tests + redaction enforcement |
-| `N19` | 5 | `ExaDev/agent-permissions` | Upgrade `src/replay.ts` to consume `agent-session-wasm` SDK + pure-Rust `trilean` WASM across all 7 harnesses | `N02`, `N06`, `N16` | Normalized `PermissionEventEntry` / `ToolExecutionEntry` replay | Multi-harness policy replay + rule suggestion conformance tests |
-| `N20` | 5 | `ExaDev/agent-shim` | Replace duplicated Claude transcript parser with `agent-session` (`default-features = false`)/`codecs`/WASM SDK | `N03`, `N12`, `N16` | Single-source transcript & agent-tree reading preserving `bridge-session` | `agent-shim` Rust + conformance test suite parity checks |
-| `N21` | 6 | `ExaDev/agent-session` | `agent-session` public Rust facade library crate (`portable`/`native`/`watch`/`mcp-embed`), builders, `#[non_exhaustive]` SemVer API | `N17`, `N18` | `PortableEngine`, `Engine`, `StreamFrameReader`, injectable ports, `#![deny(missing_docs)]` | `cargo test --no-default-features`, `--target wasm32-unknown-unknown`, `--doc`, `cargo semver-checks` |
-| `N22` | 6 | `ExaDev/agent-session` | `agent-session-tui` interactive browser, tree/DAG viewer, fidelity drawer, guided confirm | `N17` | 4-view TUI with background indexing & safe mutation modals | Deterministic frame-buffer snapshot tests |
-| `N23` | 6 | `ExaDev/agent-comms` | Record `InterAgentMessageEntry` streams + exchange canonical `agent_session_id` handoffs | `N07`, `N16`, `N18` | Peer presence session IDs, room/DM stream recording, MCP/SDK handoff recall | Mesh integration tests + redaction verification (no invite leaks) |
-| `N24` | 7 | `ExaDev/agent-session` | `agent-session-cli` thin unified binary shell delegating to `agent-session` + `agent-session-tui` | `N21`, `N22` | `agent-session` CLI exit codes `0`–`4`, `--strict`, `--redact` | Integration tests covering every verb, dry-run, and exit code |
-| `N25` | 8 | `Mearman/hookloom` | Integrate `agent-session-wasm` SDK in `transcript.ts` & `repeat.ts`, detached sync hooks, `x-hookloom` state | `N08`, `N16`, `N24` | Cross-harness hooks + canonical `session.id` repeat/pressure memory | `pnpm test && pnpm test:e2e` across Claude, Codex, Antigravity mocks |
-| `N26` | 9 | `ExaDev/agent-session` | Full cross-repo E2E suite: round-trip, Rust facade & WASM SDK parity, custom-port injection, rollback, SchemaStore fixtures | `N19`, `N20`, `N21`, `N22`, `N23`, `N24`, `N25` | Unified conformance report across 7 harnesses, library APIs & 7 sibling repos | 100% pass across Rust facade, WASM-in-Node/ESM/CJS, CLI/TUI/MCP, and sibling suites |
-| `N27` | 10 | `ExaDev/agent-session` | Pure-Rust release automation (`agent-session` + crates on `crates.io` & `docs.rs`, `agent-session-cli` bins/Homebrew/Scoop, WASM npm SDK, tag pins, CI green) | `N11`, `N26` | Tagged v1.0.0 crates, bins, WASM SDK, SHA-pinned CI workflows, SchemaStore PR green | All upstream CI + SchemaStore CI green; clean install & `cargo add` smoke checks |
+| `N19` | 6 | `ExaDev/agent-session` | `agent-session` public Rust facade library crate (`portable`/`native`/`watch`/`mcp-embed`), `#[non_exhaustive]` SemVer API | `N17`, `N18` | `PortableEngine`, `Engine`, `StreamFrameReader`, injectable ports, `#![deny(missing_docs)]` | `cargo test --no-default-features`, `--target wasm32-unknown-unknown`, `--doc`, `cargo semver-checks` |
+| `N20` | 6 | `ExaDev/agent-session` | `agent-session-tui` interactive browser, tree/DAG viewer, fidelity drawer, guided confirm | `N17` | 4-view TUI with background indexing & safe mutation modals | Deterministic frame-buffer snapshot tests |
+| `N21` | 7 | `ExaDev/agent-session` | `bindings/agent-session-napi`, `bindings/agent-session-py` (`abi3`/`.pyi`), and unified `@exadev/agent-session` (`"."`/`"./native"`/`"./wasm"`) generator | `N16`, `N19` | Generated isomorphic `"."` + `"./wasm"` + `"./native"` npm package & Python `abi3` wheels | Node/Bun/Deno/browser/worker/bundler matrix + `mypy`/`pyright` `.pyi` stub checks |
+| `N22` | 7 | `ExaDev/agent-session` | `agent-session-cli` thin unified binary shell delegating to `agent-session` + `agent-session-tui` | `N19`, `N20` | `agent-session` CLI exit codes `0`–`4`, `--strict`, `--redact` | Integration tests covering every verb, dry-run, and exit code |
+| `N23` | 7 | `ExaDev/agent-permissions` | Pure-Rust rewrite (`agent-perms-core`, `agent-perms-cli`) + CI-generated isomorphic `agent-perms` npm SDK linking `agent-session` natively | `N06`, `N19` | Native CLI + generated zero-I/O WASM npm SDK + 7-harness replay | `cargo test`, multi-harness replay conformance & isomorphic WASM smoke tests |
+| `N24` | 7 | `ExaDev/agent-shim` | Pure-Rust consolidation (`agent-shim-{core,cli,bridge,xtask}`), delete TS wrappers, link `agent-session` natively | `N03`, `N19` | Single-source Rust shim binaries preserving `bridge-session` & Keychain isolation | `agent-shim` Rust conformance suite + zero-TS source check |
+| `N25` | 7 | `Mearman/hookloom` | Pure-Rust rewrite (`hookloom-{core,cli,xtask}`) linking `agent-session` natively, `x-hookloom` state, `<5ms` sync hooks | `N08`, `N19` | Native `hookloom` binary + cross-harness `transcript`/`repeat` + canonical `session.id` | `cargo test` + mock lifecycle tests across Claude, Codex, Antigravity |
+| `N26` | 7 | `ExaDev/agent-comms` | Pure-Rust mesh linking `agent-session` natively + `bindings/agent-comms-napi` (`piExtension`/`default`, `AgentCommsPlugin`, `"./protocol"`) + TS web SPA | `N07`, `N19` | `InterAgentMessageEntry`, `agent_session_id` handoffs, in-process Pi/OpenCode entrypoints, SPA assets | Rust mesh tests + Node 22/Bun host-plugin lifecycle, signal-safety & `"./protocol"` tests |
+| `N27` | 8 | `ExaDev/agent-session` | Full cross-repo E2E suite: round-trip, Rust/Python/isomorphic npm parity, Node/Bun host plugins, rollback, SchemaStore fixtures | `N16`, `N21`, `N22`, `N23`, `N24`, `N25`, `N26` | Unified conformance report across 7 harnesses, SDKs, host plugins & 7 source repos | 100% pass across Rust, Python, `@exadev/agent-session` matrix, CLI/TUI/MCP & sibling suites |
+| `N28` | 9 | `ExaDev/agent-session` | Multi-channel pure-Rust release automation (`xtask`, `cocogitto`, `release-plz`, `cargo-dist`: crates/`docs.rs`, PyPI wheels, isomorphic npm, binaries, CI green) | `N11`, `N27` | Tagged v1.0.0 crates, PyPI `.abi3` wheels, npm packages, bins/Homebrew/Scoop, SchemaStore PR green | All upstream CI + SchemaStore CI green; clean install & zero-committed-non-Rust audit |
 
 ### 4.3 Cross-Repo Contract Freeze Points
 
 | Freeze Point | Unlocking Nodes | Locked Artifact / Contract | Parallel Downstream Waves Unlocked |
 | :--- | :--- | :--- | :--- |
-| **Freeze F1 (Schema & Identity Baseline)** | `N01`, `N02`, `N03` | Core/Stream/Extension Draft 2020-12 schemas; `trilean` canonical grammar & raw URL; `agent-shim` identity/symlink/env contract | `N04` (`crossmap`), `N05` (`agent-session-core`), `N06`–`N08` (`agent-permissions`, `agent-comms`, `hookloom` extensions & URLs), `N10` (`agent-session-store`) |
+| **Freeze F1 (Schema & Identity Baseline)** | `N01`, `N02`, `N03` | Core/Stream/Extension Draft 2020-12 schemas; `trilean` canonical grammar, pure-Rust crates & isomorphic SDK; `agent-shim` identity/symlink/env contract | `N04` (`crossmap`), `N05` (`agent-session-core`), `N06`–`N08` (`agent-permissions`, `agent-comms`, `hookloom` extensions & schemas), `N10` (`agent-session-store`) |
 | **Freeze F2 (Declarative Mapper & Catalog)** | `N04`, `N05`, `N06`, `N08`, `N09` | Extended `crossmap` pure-Rust API + SchemaStore-eligible raw URLs across all repos | `N11` (SchemaStore fork PR), `N12` & `N13` (parallel sans-I/O codec development for all 7 harnesses) |
-| **Freeze F3 (Adapters & Portable WASM SDK ABI)** | `N14`, `N15`, `N16` | Frozen memory-only `wasm-bindgen`/`tsify` SDK ABI & native adapter port traits | Wave 5 parallelism (`N17` sync, `N18` read-only/embeddable MCP, `N19` `agent-permissions`, `N20` `agent-shim`), followed cleanly by Wave 6 (`N21` facade, `N22` TUI, `N23` `agent-comms`) |
-| **Freeze F4 (Public Rust Facade Library & SemVer Contract)** | `N21` | `#[non_exhaustive]` Rust API (`Engine`, `PortableEngine`, `StreamFrameReader`, injectable ports, feature matrix) verified by `cargo semver-checks` | Thin CLI binary (`N24`) in Wave 7, `hookloom` integration (`N25`) in Wave 8, and third-party Rust orchestrator adoption without TUI/CLI coupling |
+| **Freeze F3 (Adapters & Portable WASM Bindings)** | `N14`, `N15`, `N16` | Frozen memory-only `wasm-bindgen`/`tsify` ABI (`bindings/agent-session-wasm`) & native adapter port traits | Wave 5 (`N17` sync, `N18` read-only/embeddable MCP) and Profile A lane of `N21` |
+| **Freeze F4 (Public Rust Facade Library & SemVer Contract)** | `N19` | `#[non_exhaustive]` Rust API (`Engine`, `PortableEngine`, `StreamFrameReader`, injectable ports, feature matrix, zero global signal/abort hooks) verified by `cargo semver-checks` | Entire 6-way parallel **Wave 7** (`N21` isomorphic npm/napi/PyO3 SDKs, `N22` CLI binary, `N23` `agent-permissions`, `N24` `agent-shim`, `N25` `hookloom`, `N26` `agent-comms` + host plugins) |
 
 ### 4.4 Critical Path Analysis
 
-Computing the longest path across `N01`–`N27`:
+Computing the longest path across `N01`–`N28`:
 
-- **12 Symmetric Critical Paths (10 hops / 11 Waves 0–10):**
-  $$\text{\{N01 → N05, N02 → N04\}} \to \text{N09} \to \text{\{N12 → N14, N13 → N15\}} \to \text{\{N17 → N21, N18 → N21, N17 → N22\}} \to \text{N24} \to \text{N25} \to \text{N26} \to \text{N27}$$
-  *(Exact length: 11 sequential nodes per path — two Wave 0–1 origins × two Wave 3–4 codec/adapter tracks × three Wave 5–6 tracks converging through `N24` (thin CLI binary shell) $\to$ `N25` (`hookloom`) $\to$ `N26` $\to$ `N27`)*
-- **Structural Optimization Enabled by Separating Facade (`N21`), Sans-I/O WASM SDK (`N16`), and Adapters (`N14`/`N15`):**
-  - Adding the public `agent-session` Rust facade library (`N21`) in **Wave 6** runs concurrently with `agent-session-tui` (`N22`) and `agent-comms` (`N23`), adding **zero hops** to the critical path while strictly isolating library consumers (`portable` / `native`) from `clap` and `ratatui`.
-  - Meanwhile, `N16` (`agent-session-wasm`) depends ONLY on sans-I/O nodes (`N05`, `N09`, `N12`, `N13`) with **zero transitive dependency** on `N10`, `N14`, `N15`, `N17`, `N18`, or `N21`, unblocking `agent-permissions` (`N19`) and `agent-shim` (`N20`) in **Wave 5** and `agent-comms` (`N23`) in **Wave 6**!
+- **52 Symmetric Critical Paths (9 hops / 10 ASAP Waves 0–9):**
+  $$\bigl(\text{\{N01 → N05, N02 → N04\}} \to \text{N09} \to \text{\{N12 → N14, N13 → N15\}} \to \text{\{N17, N18\}} \to \text{N19} \to \text{\{N21, N22, N23, N24, N25, N26\}}\bigr) \;\cup\; \bigl(\dots \to \text{N17} \to \text{N20} \to \text{N22}\bigr) \;\longrightarrow\; \text{N27} \to \text{N28}$$
+  *(Exact length: 10 sequential nodes per path — `8` paths into `N19` $\times$ `6` parallel Wave-7 consumers [`N21`–`N26`] = `48` paths, plus `4` paths via `N17` $\to$ `N20` [`agent-session-tui`] $\to$ `N22` [`agent-session-cli`] = **52 symmetric critical paths** converging directly into `N27` $\to$ `N28`)*
+- **Structural Optimization Enabled by Pure-Rust Direct Cargo Linkage & Sans-I/O WASM Separation:**
+  - Linking `agent-session` (`N19`) directly as a native Cargo crate inside `ExaDev/agent-permissions` (`N23`), `ExaDev/agent-shim` (`N24`), `Mearman/hookloom` (`N25`), and `ExaDev/agent-comms` (`N26`) eliminates serialization hops and allows all six downstream consumers (`N21`–`N26`) to execute completely in parallel across **Wave 7**, compressing the critical path from 11 waves down to **10 waves (`0`–`9`)**.
+  - Meanwhile, `N16` (`bindings/agent-session-wasm`) depends ONLY on sans-I/O crates (`N05`, `N09`, `N12`, `N13`) with **zero transitive dependency** on `N10`, `N14`, `N15`, `N17`, `N18`, `N19`, `N20`, or `N22`, guaranteeing that generated browser/worker WASM artifacts stay completely free of native OS/filesystem dependencies.
 
 ---
 
 ## 5. Testing, Conformance, CI/CD & Release Strategy
 
 1. **Cross-Language Conformance Corpus (`tests/agent-session-conformance`):**
-   - Pure JSON fixtures exercised identically by native Rust (`agent-session`) tests and the `agent-session-wasm` SDK running inside Node 22:
+   - Pure JSON fixtures exercised identically across native Rust (`agent-session`), Python (`agent-session` `abi3` wheels), and all JS runtime targets (`@exadev/agent-session` `"."` isomorphic, `"./wasm"`, and `"./native"`):
      - $H \to \text{IR} \to H$ byte-exact round-trip fixtures across all 7 canonical built-in harness IDs (`codex`, `claude-code`, `agy`, `pi`, `t3code`, `strix`, `kilo`) — covering Codex `.jsonl.zst` & `last_token_usage`, Claude Code streaming fragment dedupe & `CLAUDE_CODE_TASK_LIST_ID`, AGY wire-level omitted defaults & `GENERIC`-to-`tool_calls` correlation, Pi `v1`/`v2`/`v3` & `context_edit`, T3 Code CQRS rows & `_provider_threads` deduplication, Strix coordinator snapshots, and Kilo V1/V2 dual-writes.
      - Extensibility suite verifying all 7 `$dynamicAnchor` hooks, `IncompleteTail` partial EOF trailing lines, offline-only extension resolution (hard-failing any implicit network attempt or SHA-256 digest mismatch), and full `$id#/$defs/...` URI resolution.
      - $A \to \text{Hub} \to A$ `agent-session.envelope.v1` tunneling suite.
      - Property-based delta-sync invariants ($A \leftrightarrow B \leftrightarrow C$ commutativity, zero echo, Strix destructive compaction reset recovery, and 7-frame JSONL stream log rotation).
-2. **Programmatic Library & SDK Verification Gate:**
-   - **Cargo Feature Matrix:** Verify compilation and unit tests across `--no-default-features` (`portable`), `--no-default-features --target wasm32-unknown-unknown`, default `native`, and `--all-features` (`watch`, `mcp-embed`), confirming zero `clap`/`ratatui`/`crossterm` leakage into the `agent-session` library graph.
-   - **API Stability & Documentation Tests:** Run `cargo test --doc` over all public crate rustdoc examples and gate PRs with `cargo semver-checks` alongside `#![deny(missing_docs)]`.
-   - **Deterministic Port Injection & Streaming Bounds:** Exercise `EngineBuilder` using in-memory `StoragePort`/`LockBackupPort`/`IdentityPort`/`ClockPort` + custom `CustomAdapter` mocks, verify `StreamFrameReader` and WASM `StreamDecoder` chunked EOF handling and `max_decompressed_bytes` enforcement, and typecheck generated `.d.ts` signatures in Node 22 ESM & CJS test harnesses.
-3. **Fault-Injection & Privacy Gate:** Simulate mid-commit crashes, locked SQLite WAL DBs, and symlink loops to prove atomic rollback preserves exact SHA-256 byte identity; fuzz the redactor against API keys, private keys, and `agent-comms` connection codes, invite strings, and passphrase markers; validate structured Rust `Error` and WASM ABI error envelopes under depth/array exhaustion (`MAX_NESTING_DEPTH = 500`, `MAX_ARRAY_LENGTH = 65_536`).
-4. **Repository Supply-Chain & Schema Hygiene Guards:**
-   - Preserve existing SHA-pinned third-party Actions (`@<40-char-sha> # vX`), `actionlint`, `zizmor`, dependency-age policies, and `cargo deny` advisories/license checks across all `ExaDev` repos and `hookloom`.
-   - Maintain CI byte-comparison checks (`xtask schema` diff guard) regenerating committed schemas cleanly from Rust definitions.
-   - Maintain release-tag schema pinning documentation and multi-channel release publishing (`agent-session` library crates + `docs.rs` documentation on `crates.io`, standalone `agent-session-cli` GitHub Release binaries + Homebrew/Scoop formulas, and the Rust-generated `agent-session-wasm` npm SDK) alongside the SchemaStore PR gate (`prettier`, `typecheck`, `eslint`, `node ./cli.js check`, `node ./cli.js coverage`).
+2. **Programmatic Library, Isomorphic npm, Python & Host-Plugin Verification Gate:**
+   - **Cargo Feature Matrix & SemVer:** Verify compilation and unit tests across `--no-default-features` (`portable`), `--no-default-features --target wasm32-unknown-unknown`, default `native`, and `--all-features` (`watch`, `mcp-embed`), confirming zero `clap`/`ratatui`/`crossterm` leakage into the `agent-session` library graph, running `cargo test --doc`, `#![deny(missing_docs)]`, and `cargo semver-checks`.
+   - **Unified Isomorphic npm Package Matrix (`@exadev/agent-session`, `@exadev/trilean`, `@exadev/crossmap`, `agent-perms`, `@exadev/agent-comms/protocol`):** Exercise conditional `"exports"` across **Node 22+ (ESM & CJS), Bun, Deno, headless browser/WebWorker, Cloudflare `workerd` edge smoke checks, and bundlers (`webpack`, `esbuild`, `vite`)**, asserting zero `node:*` built-in references on `"."` / `"./wasm"` graphs while verifying `"./native"` `.node` prebuilds on Node 22+ and Bun.
+   - **Python `PyO3` / `maturin` Gate:** Build `abi3` wheels (`agent-session`, `trilean`, `crossmap`), verify `pyo3-stub-gen` `.pyi` + `py.typed` strict type-checking (`mypy`/`pyright`), test concurrent execution with GIL release, and confirm typed `ErrorKind` exceptions with zero committed `.py` runtime files.
+   - **In-Process Host-Plugin Lifecycle Gate (`agent-comms-napi`):** Load `piExtension` / `default` (`ExtensionAPI`) and `AgentCommsPlugin` natively inside both **Node 22+ and Bun**, exercising `ThreadsafeFunction` UI/session callbacks (`sendMessage`, `setStatus`, `notify`, `appendPrompt`, `submitPrompt`), verifying clean tokio actor shutdown on `dispose` without event-loop hangs, and proving zero host signal-handler interference, zero `process::exit`/`abort`, and panic-to-JS-`Error` recovery.
+   - **Deterministic Port Injection & Streaming Bounds:** Exercise `EngineBuilder` using in-memory `StoragePort`/`LockBackupPort`/`IdentityPort`/`ClockPort` + custom `CustomAdapter` mocks, verify `StreamFrameReader` and WASM `StreamDecoder` chunked EOF handling and `max_decompressed_bytes` enforcement, and validate host lifecycle timing rules (`<5ms` detached Rust dispatch for `hookloom` on `SessionEnd` / Antigravity).
+3. **Fault-Injection & Privacy Gate:** Simulate mid-commit crashes, locked SQLite WAL DBs, and symlink loops to prove atomic rollback preserves exact SHA-256 byte identity; fuzz the redactor against API keys, private keys, and `agent-comms` connection codes, invite strings, and passphrase markers; validate structured Rust `Error`, Python exception, WASM, and N-API error envelopes under depth/array exhaustion (`MAX_NESTING_DEPTH = 500`, `MAX_ARRAY_LENGTH = 65_536`).
+4. **Repository Supply-Chain, Pure-Rust Source Audit & Release Pipeline:**
+   - Run an automated **non-Rust source guard** across all 7 source repositories asserting zero hand-authored TS/JS/Python runtime/maintenance files committed in git outside explicitly allowlisted `ExaDev/agent-comms/src/bridges/user/web/frontend`.
+   - Preserve existing SHA-pinned third-party Actions (`@<40-char-sha> # vX`), `actionlint`, `zizmor`, dependency-age policies, `cargo deny` advisories/license checks, and Rust `xtask` schema byte-comparison checks (`git diff --exit-code schemas/`).
+   - Execute pure-Rust multi-channel publishing via `xtask`, `cocogitto`, `release-plz`, and `cargo-dist`: `crates.io` + `docs.rs`, PyPI `abi3` wheels (`agent-session`, `trilean`, `crossmap`), CI-generated isomorphic & `napi-rs` npm packages, standalone GitHub Release binaries + Homebrew/Scoop formulas, tag-pinned schema URLs, and SchemaStore CI gates (`prettier`, `typecheck`, `eslint`, `node ./cli.js check`, `node ./cli.js coverage`).
 
 ---
 
 ## 6. Refinement & Convergence Appendix
 
-This implementation plan and DAG underwent eight structured critique-and-refinement cycles until automated DAG math checks and adversarial review produced zero remaining findings:
+This implementation plan and DAG underwent eleven structured critique-and-refinement cycles until automated DAG math checks and adversarial review produced zero remaining findings:
 
 | Pass | Scope & Focus | Key Defects Uncovered & Resolved | Verification Outcome |
 | :--- | :--- | :--- | :--- |
@@ -389,4 +418,7 @@ This implementation plan and DAG underwent eight structured critique-and-refinem
 | **Pass 5** | Adversarial zero-findings gate (v1 baseline) | Re-ran complete adversarial review, DAG cycle/ASAP/isomorphism verification (`26` nodes, `53` edges, `8/8` repos, sans-I/O `N16` purity, SchemaStore `N11` ordering, `100%` Mermaid-to-Table parity), Mermaid syntax validation, cross-document schema consistency, zero-runtime-code verification, and relative link checks. | Converged v1 baseline: 0 findings remaining. |
 | **Pass 6** | Programmatic facade crate, WASM SDK & DAG `N01`–`N27` | Added `rust/crates/agent-session/` facade crate (`portable`/`native`/`watch`/`mcp-embed`), Section 2.1 public Rust API & SemVer governance (`#![deny(missing_docs)]`, `#[non_exhaustive]`, `cargo semver-checks`, sync-by-default with `tokio` strictly behind `mcp-embed`, `ResourceLimits`, 7 `SyncEvent` variants), full generated WASM SDK (`SessionRegistry`, `StreamDecoder`, `.d.ts` via `wasm-bindgen`/`tsify`), `rust/Cargo.toml` workspace layout alignment, injectable store ports & `CustomAdapter`, embeddable `McpRouter`, thin CLI shell (`N24`), expanded `N01`–`N27` DAG (`54` edges, ASAP Waves `0–10`, Freeze `F4`, `12` critical paths), and Section 5 feature-matrix/doctest/port-injection gates. | Hardened Check 2 (`27` nodes, `54` edges, `12` critical paths, `N16`/`N18`/`N21`/`N24` Cargo isomorphism) & Check 4 passed. |
 | **Pass 7** | CLI/SDK/hookloom parity & diagnostics traceability | Added `diagnose_environment` (`HealthReport`) and `dry_run` options across Section 2.1 matching CLI `doctor` and TUI modal workflows; aligned Section 3.3 (`hookloom` `SessionRegistry` reuse) and Section 3.4 (`agent-session-wasm` SDK terminology). | Updated Check 4 cross-doc traceability gate passed cleanly. |
-| **Pass 8** | Adversarial zero-findings gate (library release) | Verified 1-to-1 symbol parity with `ARCHITECTURE.md`, heading hierarchy, DAG acyclicity/ASAP optimality/Cargo isomorphism, Mermaid syntax, zero runtime code files, and relative link integrity. | **Converged: 0 findings remaining.** |
+| **Pass 8** | Adversarial zero-findings gate (library release) | Verified 1-to-1 symbol parity with `ARCHITECTURE.md`, heading hierarchy, DAG acyclicity/ASAP optimality/Cargo isomorphism, Mermaid syntax, zero runtime code files, and relative link integrity. | Converged library baseline: 0 findings remaining. |
+| **Pass 9** | 7-repo pure-Rust standardization, isomorphic SDKs & DAG `N01`–`N28` | Established zero hand-written non-Rust source across all 7 source repos (sole scoped TS exception: `ExaDev/agent-comms/src/bridges/user/web/frontend`), switched internal sibling repos to direct Cargo linkage, unified isomorphic `@exadev/agent-session` (`"."`/`"./native"`/`"./wasm"`) + isomorphic `@exadev/trilean`, `@exadev/crossmap`, `agent-perms`, and `@exadev/agent-comms/protocol`, added CI-generated `PyO3`/`maturin` `abi3` wheels + `.pyi` stubs and `bindings/agent-comms-napi` (`piExtension`/`default`, `AgentCommsPlugin`), and compressed DAG to `N01`–`N28` (`53` edges, ASAP Waves `0–9`, `52` symmetric critical paths). | Hardened Check 2 (`28` nodes, `53` edges, `52` critical paths) & Check 4 passed. |
+| **Pass 10** | Phrase precision, binding contracts & multi-runtime parity | Replaced vague phrasing in Section 3.3 (`hookloom` canonical `session.id` state preservation), aligned Section 2 `bindings/` tree and table contracts with unified `@exadev/agent-session` conditional exports, GIL release, and host signal/abort isolation, and expanded Section 5 multi-runtime + host-plugin gates. | Adversarial audit returned 0 findings across vague verbs, KaTeX, and links. |
+| **Pass 11** | Adversarial zero-findings gate (pure-ecosystem & isomorphic release) | Re-verified 28-node/53-edge/52-critical-path DAG acyclicity, ASAP optimality, `N16` sans-I/O isolation, `N19`–`N26` Cargo-DAG isomorphism, Check 1–4 gates, Mermaid syntax, relative links, and zero runtime source files in `ExaDev/agent-session`. | **Converged: 0 findings remaining.** |
