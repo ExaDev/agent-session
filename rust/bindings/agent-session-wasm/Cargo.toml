@@ -1,0 +1,25 @@
+[package]
+name = "agent-session-wasm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Pure-Rust WebAssembly bindings for Agent Session sans-I/O Tier-1 validation, conversion, normalization, delta-sync planning, query, diff, handoff, redaction, and streaming."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-session-codecs = { workspace = true }
+agent-session-core = { workspace = true }
+agent-session-mapper = { workspace = true }
+agent-session-schema = { workspace = true }
+js-sys = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+wasm-bindgen = { workspace = true }
