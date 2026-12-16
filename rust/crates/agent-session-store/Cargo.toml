@@ -1,0 +1,21 @@
+[package]
+name = "agent-session-store"
+description = "Tier-2 native storage, advisory locking, SQLite/WAL transactions, bounded zstd decompression, transactional backup/rollback journal with dirty-journal crash gate, and in-place agent-shim identity resolution"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+agent-session-core.workspace = true
+agent-session-schema.workspace = true
+fs2.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+zstd.workspace = true
+
+[lints]
+workspace = true
