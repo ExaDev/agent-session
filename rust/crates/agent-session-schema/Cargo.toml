@@ -1,0 +1,19 @@
+[package]
+name = "agent-session-schema"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Sans-I/O Draft 2020-12 schema types, RFC 8785 canonicalizer, and offline validator for Agent Session."
+
+[lints]
+workspace = true
+
+[dependencies]
+jsonschema = { workspace = true }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
