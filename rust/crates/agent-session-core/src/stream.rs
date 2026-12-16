@@ -5,6 +5,7 @@ use agent_session_schema::{
     HarnessStateMap, HeaderFrame, ResourceLimits, SessionEntry, SessionMetadata, StreamFrame,
     SyncCursor, TunnelEnvelope, check_json_limits,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
@@ -18,7 +19,7 @@ pub struct DecodedStreamBatch {
 }
 
 /// Soft watermark reported when streaming EOF ends mid-line without a `\n` terminator.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IncompleteTail {
     /// Byte offset from the start of the decoded stream where the unterminated line begins.
     pub offset: u64,
