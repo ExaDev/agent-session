@@ -854,6 +854,13 @@ fn synthesize_step_from_entry(entry: &SessionEntry, idx: u64) -> Result<AgyStepR
                         .join("\n")
                 })
                 .unwrap_or_default();
+            let is_err = te.is_error.or_else(|| {
+                matches!(
+                    te.status,
+                    ToolExecutionStatus::Error | ToolExecutionStatus::Rejected
+                )
+                .then_some(true)
+            });
             proto.push_string(1, &native_name);
             proto.push_string(2, &txt);
             if let Some(cid) = &te.call_id {
@@ -861,6 +868,9 @@ fn synthesize_step_from_entry(entry: &SessionEntry, idx: u64) -> Result<AgyStepR
             }
             payload.insert("tool_name".to_owned(), Value::String(native_name));
             payload.insert("output".to_owned(), Value::String(txt));
+            if let Some(err) = is_err {
+                payload.insert("is_error".to_owned(), Value::Bool(err));
+            }
             "GENERIC"
         }
         SessionEntry::Custom(cu) if cu.custom_type == TUNNEL_ENVELOPE_CUSTOM_TYPE => {

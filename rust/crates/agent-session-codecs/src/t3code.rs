@@ -819,6 +819,30 @@ pub fn encode_t3code(
         .and_then(|hs| hs.t3code.clone())
         .unwrap_or_default();
 
+    let mut call_args_by_id: BTreeMap<String, Map<String, Value>> = BTreeMap::new();
+    let mut exec_call_ids: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    for entry in &working.entries {
+        match entry {
+            SessionEntry::AssistantMessage(a) => {
+                for block in &a.content {
+                    if let ContentBlock::ToolCall(tc) = block
+                        && let (Some(cid), Some(args)) = (&tc.call_id, &tc.arguments)
+                    {
+                        call_args_by_id
+                            .entry(cid.clone())
+                            .or_insert_with(|| args.clone());
+                    }
+                }
+            }
+            SessionEntry::ToolExecution(te) => {
+                if let Some(cid) = &te.call_id {
+                    exec_call_ids.insert(cid.clone());
+                }
+            }
+            _ => {}
+        }
+    }
+
     let mut messages = Vec::new();
     let mut plans = Vec::new();
     let mut turn_items = Vec::new();
@@ -888,6 +912,43 @@ pub fn encode_t3code(
                     row.insert("model".to_owned(), mv);
                 }
                 messages.push(row);
+
+                for (tc_idx, block) in a.content.iter().enumerate() {
+                    let ContentBlock::ToolCall(tc) = block else {
+                        continue;
+                    };
+                    if tc
+                        .call_id
+                        .as_ref()
+                        .is_some_and(|cid| exec_call_ids.contains(cid))
+                    {
+                        continue;
+                    }
+                    let native_name = tc
+                        .canonical_tool
+                        .as_ref()
+                        .and_then(|c| canonical_tool_to_native(&t3_harness, c, None))
+                        .unwrap_or_else(|| tc.name.clone());
+                    let mut ti_row = Map::new();
+                    ti_row.insert(
+                        "turn_item_id".to_owned(),
+                        Value::String(
+                            tc.call_id
+                                .clone()
+                                .unwrap_or_else(|| format!("{}-tc-{tc_idx}", base.id)),
+                        ),
+                    );
+                    ti_row.insert("tool_name".to_owned(), Value::String(native_name));
+                    if let Some(args) = &tc.arguments {
+                        ti_row.insert("arguments".to_owned(), Value::Object(args.clone()));
+                    }
+                    ti_row.insert(
+                        "timestamp".to_owned(),
+                        Value::String(base.timestamp.clone()),
+                    );
+                    ti_row.insert("sequence".to_owned(), Value::from(seq_num));
+                    turn_items.push(ti_row);
+                }
             }
             SessionEntry::Plan(p) => {
                 let mut row = Map::new();
@@ -932,6 +993,24 @@ pub fn encode_t3code(
                 );
                 row.insert("tool_name".to_owned(), Value::String(native_name));
                 row.insert("output".to_owned(), Value::String(out_txt));
+                let args = te.arguments.as_ref().or_else(|| {
+                    te.call_id
+                        .as_deref()
+                        .and_then(|cid| call_args_by_id.get(cid))
+                });
+                if let Some(a) = args {
+                    row.insert("arguments".to_owned(), Value::Object(a.clone()));
+                }
+                let is_err = te.is_error.or_else(|| {
+                    matches!(
+                        te.status,
+                        ToolExecutionStatus::Error | ToolExecutionStatus::Rejected
+                    )
+                    .then_some(true)
+                });
+                if let Some(err) = is_err {
+                    row.insert("is_error".to_owned(), Value::Bool(err));
+                }
                 row.insert(
                     "timestamp".to_owned(),
                     Value::String(base.timestamp.clone()),

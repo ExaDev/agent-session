@@ -722,9 +722,68 @@ pub fn encode_kilo(
         )
     } else {
         let mut v1_msgs = state.v1_raw_messages.unwrap_or_default();
-        let v1_pts = state.v1_raw_parts.unwrap_or_default();
+        let mut v1_pts = state.v1_raw_parts.unwrap_or_default();
         let mut v2_evts = Vec::new();
         let mut t_rows = Vec::new();
+
+        let mut exec_by_call_id: BTreeMap<String, (String, Option<bool>)> = BTreeMap::new();
+        for entry in &working.entries {
+            match entry {
+                SessionEntry::ToolExecution(te) => {
+                    if let Some(cid) = &te.call_id {
+                        let out_txt = te
+                            .content
+                            .as_ref()
+                            .map(|c| {
+                                c.iter()
+                                    .filter_map(|b| match b {
+                                        ContentBlock::Text(t) => Some(t.text.as_str()),
+                                        _ => None,
+                                    })
+                                    .collect::<Vec<_>>()
+                                    .join("\n")
+                            })
+                            .unwrap_or_default();
+                        let is_err = te.is_error.or_else(|| {
+                            matches!(
+                                te.status,
+                                agent_session_schema::ToolExecutionStatus::Error
+                                    | agent_session_schema::ToolExecutionStatus::Rejected
+                            )
+                            .then_some(true)
+                        });
+                        exec_by_call_id.insert(cid.clone(), (out_txt, is_err));
+                    }
+                }
+                SessionEntry::UserMessage(u) => {
+                    for block in &u.content {
+                        if let ContentBlock::ToolResult(tr) = block
+                            && let Some(cid) = &tr.call_id
+                        {
+                            let out_txt = tr
+                                .content
+                                .as_ref()
+                                .map(|tb| match tb {
+                                    TextOrBlocks::Text(s) => s.clone(),
+                                    TextOrBlocks::Blocks(blocks) => blocks
+                                        .iter()
+                                        .filter_map(|b| match b {
+                                            ContentBlock::Text(t) => Some(t.text.as_str()),
+                                            _ => None,
+                                        })
+                                        .collect::<Vec<_>>()
+                                        .join("\n"),
+                                })
+                                .unwrap_or_default();
+                            exec_by_call_id
+                                .entry(cid.clone())
+                                .or_insert((out_txt, tr.is_error));
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
 
         for (idx, entry) in working.entries.iter().enumerate() {
             let base = entry.base();
@@ -769,6 +828,62 @@ pub fn encode_kilo(
                         json!({ "role": "assistant", "text": text }),
                     );
                     v1_msgs.push(row);
+
+                    let tool_calls: Vec<&ToolCallBlock> = a
+                        .content
+                        .iter()
+                        .filter_map(|b| match b {
+                            ContentBlock::ToolCall(tc) => Some(tc),
+                            _ => None,
+                        })
+                        .collect();
+                    if !tool_calls.is_empty() {
+                        if !text.is_empty() {
+                            v1_pts.push(
+                                json!({
+                                    "id": format!("{}-txt", base.id),
+                                    "message_id": base.id,
+                                    "data": { "type": "text", "text": text }
+                                })
+                                .as_object()
+                                .cloned()
+                                .unwrap_or_default(),
+                            );
+                        }
+                        for (tc_idx, tc) in tool_calls.into_iter().enumerate() {
+                            let native_name = tc
+                                .canonical_tool
+                                .as_ref()
+                                .and_then(|c| canonical_tool_to_native(&kilo_harness, c, None))
+                                .unwrap_or_else(|| tc.name.clone());
+                            let mut part_data = Map::new();
+                            part_data.insert("type".to_owned(), Value::String("tool".to_owned()));
+                            part_data.insert("tool".to_owned(), Value::String(native_name));
+                            if let Some(cid) = &tc.call_id {
+                                part_data.insert("callID".to_owned(), Value::String(cid.clone()));
+                                if let Some((out_txt, is_err)) = exec_by_call_id.get(cid) {
+                                    part_data.insert(
+                                        "output".to_owned(),
+                                        Value::String(out_txt.clone()),
+                                    );
+                                    if let Some(err) = is_err {
+                                        part_data.insert("is_error".to_owned(), Value::Bool(*err));
+                                    }
+                                }
+                            }
+                            if let Some(args) = &tc.arguments {
+                                part_data.insert("input".to_owned(), Value::Object(args.clone()));
+                            }
+                            let mut pt = Map::new();
+                            pt.insert(
+                                "id".to_owned(),
+                                Value::String(format!("{}-tc-{tc_idx}", base.id)),
+                            );
+                            pt.insert("message_id".to_owned(), Value::String(base.id.clone()));
+                            pt.insert("data".to_owned(), Value::Object(part_data));
+                            v1_pts.push(pt);
+                        }
+                    }
                 }
                 SessionEntry::Plan(p) => {
                     let mut row = Map::new();
@@ -800,6 +915,23 @@ pub fn encode_kilo(
                         Value::String("tool_execution".to_owned()),
                     );
                     evt.insert("tool".to_owned(), Value::String(native_name));
+                    if let Some(cid) = &te.call_id {
+                        evt.insert("call_id".to_owned(), Value::String(cid.clone()));
+                    }
+                    let is_err = te.is_error.or_else(|| {
+                        matches!(
+                            te.status,
+                            agent_session_schema::ToolExecutionStatus::Error
+                                | agent_session_schema::ToolExecutionStatus::Rejected
+                        )
+                        .then_some(true)
+                    });
+                    if let Some(err) = is_err {
+                        evt.insert("is_error".to_owned(), Value::Bool(err));
+                    }
+                    if let Some(args) = &te.arguments {
+                        evt.insert("arguments".to_owned(), Value::Object(args.clone()));
+                    }
                     evt.insert(
                         "timestamp".to_owned(),
                         Value::String(base.timestamp.clone()),
