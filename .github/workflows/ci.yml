@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  schema-and-docs:
+    name: Schema, Examples & Hygiene
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify JSON & JSONL syntax across schemas and examples
+        shell: bash
+        run: |
+          set -euo pipefail
+          for f in schema/*.json examples/*.json examples/extensions/*.json; do
+            jq empty "$f"
+          done
+          for f in examples/*.jsonl examples/extensions/*.jsonl; do
+            while IFS= read -r line || [ -n "$line" ]; do
+              [ -n "$line" ] || continue
+              printf '%s\n' "$line" | jq empty
+            done < "$f"
+          done
+
+      - name: Verify canonical schema $id, dialect, and $dynamicAnchor contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/ExaDev/agent-session/main/schema"
+          for name in agent-session.schema.json agent-session-stream.schema.json agent-session-extension.schema.json; do
+            file="schema/$name"
+            actual_dialect=$(jq -r '."$schema"' "$file")
+            actual_id=$(jq -r '."$id"' "$file")
+            [ "$actual_dialect" = "https://json-schema.org/draft/2020-12/schema" ] || {
+              echo "Unexpected \$schema in $file: $actual_dialect" >&2
+              exit 1
+            }
+            [ "$actual_id" = "$base/$name" ] || {
+              echo "Unexpected \$id in $file: $actual_id" >&2
+              exit 1
+            }
+          done
+
+          # Check all 7 required $dynamicAnchor hooks exist across core and stream schemas.
+          core_anchors=$(jq -r '.. | objects | select(has("$dynamicAnchor")) | ."$dynamicAnchor"' schema/agent-session.schema.json | sort -u)
+          for anchor in extHarnessName extCanonicalToolName extDegradationCode extHarnessStateMap extCustomEntry extOpaqueBlock; do
+            printf '%s\n' "$core_anchors" | grep -qx "$anchor" || {
+              echo "Missing \$dynamicAnchor '$anchor' in schema/agent-session.schema.json" >&2
+              exit 1
+            }
+          done
+          stream_anchors=$(jq -r '.. | objects | select(has("$dynamicAnchor")) | ."$dynamicAnchor"' schema/agent-session-stream.schema.json | sort -u)
+          printf '%s\n' "$stream_anchors" | grep -qx "extStreamHarnessState" || {
+            echo "Missing \$dynamicAnchor 'extStreamHarnessState' in schema/agent-session-stream.schema.json" >&2
+            exit 1
+          }
+
+          # Verify core examples reference the canonical core schema URL and spec_version 1.0.0.
+          for f in examples/*.agent-session.json; do
+            [ "$(jq -r '."$schema"' "$f")" = "$base/agent-session.schema.json" ]
+            [ "$(jq -r '.spec_version' "$f")" = "1.0.0" ]
+          done
+          [ "$(jq -r '."$schema"' examples/extensions/x-cursor.agent-session-ext.json)" = "$base/agent-session-extension.schema.json" ]
+          [ "$(jq -r '.spec_version' examples/extensions/x-cursor.agent-session-ext.json)" = "1.0.0" ]
+
+      - name: Verify pure-Rust repository hygiene (zero non-Rust runtime scripts)
+        shell: bash
+        run: |
+          set -euo pipefail
+          disallowed=$(find . -path './.git' -prune -o \( -name '*.ts' -o -name '*.tsx' -o -name '*.js' -o -name '*.mjs' -o -name '*.cjs' -o -name '*.py' \) -print)
+          if [ -n "$disallowed" ]; then
+            echo "Disallowed non-Rust runtime/script files found:" >&2
+            printf '%s\n' "$disallowed" >&2
+            exit 1
+          fi
+          for doc in README.md SPEC.md docs/ARCHITECTURE.md docs/IMPLEMENTATION_PLAN.md; do
+            [ -s "$doc" ] || { echo "Missing or empty $doc" >&2; exit 1; }
+          done
+
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        working-directory: rust
+        shell: bash
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust
+
+      - name: Format, clippy, tests, doctests, and wasm32 check
+        working-directory: rust
+        shell: bash
+        run: |
+          cargo fmt --check
+          cargo clippy --all-targets --all-features -- -D warnings
+          cargo test --workspace --all-features
+          cargo test --doc --workspace
+          cargo check --target wasm32-unknown-unknown --workspace
+
+  cargo-deny:
+    name: cargo-deny
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the pinned Rust toolchain
+        working-directory: rust
+        shell: bash
+        run: rustup toolchain install
+
+      - uses: taiki-e/install-action@fe3acb53a98b62c772db35de75ce0e4595e7ca8c # v2.90.8
+        with:
+          tool: cargo-deny@0.22.3
+
+      - name: Check dependency bans, licenses, and sources
+        working-directory: rust
+        shell: bash
+        run: cargo deny check bans licenses sources
+
