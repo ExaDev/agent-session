@@ -1,0 +1,21 @@
+[package]
+name = "agent-session-mapper"
+description = "Sans-I/O declarative crosswalk mapping, trilean predicate evaluation, codec hooks, and HarnessExtensionManifest executor for Agent Session"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+agent-session-core.workspace = true
+agent-session-schema.workspace = true
+base64.workspace = true
+crossmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+trilean-eval.workspace = true
+trilean-json-shape.workspace = true
+
+[lints]
+workspace = true

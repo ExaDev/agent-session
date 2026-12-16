@@ -24,6 +24,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "agent-session-mapper"
+version = "0.1.0"
+dependencies = [
+ "agent-session-core",
+ "agent-session-schema",
+ "base64",
+ "crossmap",
+ "serde",
+ "serde_json",
+ "trilean-eval",
+ "trilean-json-shape",
+]
+
+[[package]]
 name = "agent-session-schema"
 version = "0.1.0"
 dependencies = [
@@ -145,6 +159,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "crossmap"
+version = "0.12.5"
+source = "git+https://github.com/ExaDev/crossmap.git?rev=a8e814b68ab028db29ac33a4451b6e53f8cb9551#a8e814b68ab028db29ac33a4451b6e53f8cb9551"
+dependencies = [
+ "serde",
+ "serde_json",
+ "thiserror",
+ "trilean-eval",
+ "trilean-json-shape",
 ]
 
 [[package]]
@@ -668,6 +694,26 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "thiserror"
+version = "2.0.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "09e52cb86a36cede5cb101bf8908837b3e4c6e5e59fe7fd85c23fb56200d189e"
+dependencies = [
+ "thiserror-impl",
+]
+
+[[package]]
+name = "thiserror-impl"
+version = "2.0.21"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fe5197923287db20a58125f0bc85c062f7f2c892de97b18c356f9efb14b28524"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.10",
 ]
 
 [[package]]

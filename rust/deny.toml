@@ -36,4 +36,5 @@ deny = [
 unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
-allow-git = []
+# Switch back to [] once ExaDev/crossmap 0.13.0 lands on crates.io.
+allow-git = ["https://github.com/ExaDev/crossmap.git"]
