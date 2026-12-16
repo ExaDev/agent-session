@@ -1,0 +1,32 @@
+[build-system]
+requires = ["maturin>=1.16,<2"]
+build-backend = "maturin"
+
+[project]
+name = "agent-session"
+description = "Lossless cross-harness AI coding session converter, delta sync engine, Draft 2020-12 validator, and handoff library."
+requires-python = ">=3.11"
+license = "MIT"
+authors = [{ name = "ExaDev" }]
+keywords = ["agent-session", "claude-code", "codex", "json-schema", "rust", "sync"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Rust",
+  "Topic :: Software Development :: Libraries",
+  "Typing :: Typed",
+]
+dynamic = ["version"]
+
+[project.urls]
+Homepage = "https://github.com/ExaDev/agent-session"
+Repository = "https://github.com/ExaDev/agent-session"
+Issues = "https://github.com/ExaDev/agent-session/issues"
+
+[tool.maturin]
+module-name = "agent_session"
+manifest-path = "Cargo.toml"
+include = [{ path = "agent_session.pyi", format = "sdist" }]

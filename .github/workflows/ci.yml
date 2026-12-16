@@ -122,6 +122,8 @@ jobs:
           cargo test --workspace --all-features
           cargo test --doc --workspace --all-features
           cargo check --target wasm32-unknown-unknown -p agent-session --no-default-features -p agent-session-schema -p agent-session-core -p agent-session-mapper -p agent-session-codecs -p agent-session-wasm
+          cargo run -p xtask -- python-stubs --check
+          cargo run -p xtask -- hygiene
 
   cargo-deny:
     name: cargo-deny

@@ -1,0 +1,25 @@
+[package]
+name = "agent-session-py"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+description = "Pure-Rust Python native bindings (PyO3 abi3-py311) for Agent Session Profile A and Profile B."
+publish = false
+
+[lib]
+name = "agent_session"
+crate-type = ["cdylib"]
+test = false
+doctest = false
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-session = { workspace = true, features = ["native", "watch"] }
+pyo3 = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
