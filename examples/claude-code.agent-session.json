@@ -1,0 +1,346 @@
+{
+  "spec_version": "1.0.0",
+  "session": {
+    "id": "as-claude-3c90f2a1-8e7b-4a91-b504-123456789abc",
+    "title": "Debug flaky pytest fixture and compact transcript",
+    "slug": "zesty-singing-newell",
+    "created_at": "2026-10-05T09:10:00Z",
+    "updated_at": "2026-10-05T09:18:30Z",
+    "workspace": {
+      "cwd": "/Users/dev/code/my-app",
+      "roots": ["/Users/dev/code/my-app"],
+      "git": {
+        "branch": "fix/flaky-fixture",
+        "sha": "abc1234def5678",
+        "worktree_type": "main"
+      },
+      "sandboxes": []
+    },
+    "origin": {
+      "harness": "claude-code",
+      "harness_version": "2.1.286",
+      "schema_version": "jsonl-dag",
+      "surface": "cli",
+      "native_session_id": "3c90f2a1-8e7b-4a91-b504-123456789abc",
+      "native_path": "~/.claude/projects/-Users-dev-code-my-app/3c90f2a1-8e7b-4a91-b504-123456789abc.jsonl",
+      "raw_metadata": {
+        "userType": "external",
+        "permissionMode": "default"
+      }
+    },
+    "active_state": {
+      "active_stream_id": "main",
+      "active_leaf_id": "cc-ent-8",
+      "model": {
+        "provider": "anthropic",
+        "model_id": "claude-opus-4-8"
+      },
+      "thinking_level": "high",
+      "runtime_mode": "default",
+      "status": "idle"
+    },
+    "usage_totals": {
+      "input_tokens": 120,
+      "output_tokens": 480,
+      "cache_read_tokens": 18200,
+      "cache_write_tokens": 2100,
+      "total_tokens": 20900
+    }
+  },
+  "streams": [
+    {
+      "id": "main",
+      "kind": "main",
+      "depth": 0,
+      "active_leaf_id": "cc-ent-8",
+      "model": {"provider": "anthropic", "model_id": "claude-opus-4-8"}
+    },
+    {
+      "id": "a0123456789abcdef",
+      "kind": "subagent",
+      "parent_stream_id": "main",
+      "spawned_by_entry_id": "cc-ent-2",
+      "spawned_by_tool_call_id": "toolu_01AgentSpawn",
+      "depth": 1,
+      "name": "Inspect test fixture isolation",
+      "role": "Explore",
+      "status": "completed",
+      "raw_metadata": {
+        "agentType": "Explore",
+        "spawnDepth": 1,
+        "toolUseId": "toolu_01AgentSpawn"
+      }
+    }
+  ],
+  "entries": [
+    {
+      "id": "cc-ent-0",
+      "stream_id": "main",
+      "seq": 0,
+      "parent_id": null,
+      "timestamp": "2026-10-05T09:10:00Z",
+      "kind": "system_context",
+      "mode": "full",
+      "content": "You are Claude Code, Anthropic's official CLI for Claude.",
+      "tools_added": [
+        {"name": "Read", "input_schema": {"type": "object"}},
+        {"name": "Edit", "input_schema": {"type": "object"}},
+        {"name": "Bash", "input_schema": {"type": "object"}}
+      ],
+      "deferred_tools": [
+        {"name": "Agent", "input_schema": {"type": "object"}}
+      ],
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "att-snap-1",
+        "native_type": "attachment:prompt_snapshot",
+        "raw": {"type": "attachment", "attachment": {"type": "prompt_snapshot", "cliPrefix": "You are Claude Code..."}}
+      }
+    },
+    {
+      "id": "cc-ent-1",
+      "stream_id": "main",
+      "seq": 1,
+      "parent_id": "cc-ent-0",
+      "timestamp": "2026-10-05T09:10:05Z",
+      "kind": "user_message",
+      "source": "human",
+      "delivery": "immediate",
+      "prompt_id": "prompt_cycle_1",
+      "content": [
+        {"type": "text", "text": "Investigate why tests/test_db.py is flaky and inspect the fixture."}
+      ],
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "u-001",
+        "native_type": "user",
+        "raw": {"type": "user", "uuid": "u-001", "parentUuid": null, "origin": {"kind": "human"}, "promptId": "prompt_cycle_1"}
+      }
+    },
+    {
+      "id": "cc-ent-2",
+      "stream_id": "main",
+      "seq": 2,
+      "parent_id": "cc-ent-1",
+      "timestamp": "2026-10-05T09:10:12Z",
+      "kind": "assistant_message",
+      "message_id": "msg_01AbCdEf",
+      "model": {"provider": "anthropic", "model_id": "claude-opus-4-8"},
+      "stop_reason": "tool_use",
+      "usage": {
+        "input_tokens": 120,
+        "output_tokens": 480,
+        "cache_read_tokens": 18200,
+        "cache_write_tokens": 2100
+      },
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "Let's read tests/test_db.py and dispatch an Explore subagent in parallel.",
+          "signature": "EqoBCkYIAxgCIkBAnthropicVerifiedSignaturePayload..."
+        },
+        {
+          "type": "tool_call",
+          "call_id": "toolu_01ReadFile",
+          "name": "Read",
+          "canonical_tool": "read_file",
+          "arguments": {"file_path": "tests/test_db.py"}
+        },
+        {
+          "type": "tool_call",
+          "call_id": "toolu_01AgentSpawn",
+          "name": "Agent",
+          "canonical_tool": "spawn_agent",
+          "arguments": {"description": "Inspect test fixture isolation", "subagent_type": "Explore"}
+        }
+      ],
+      "annotations": {"merged_fragment_count": 3},
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "a-003",
+        "native_type": "assistant",
+        "extra_fields": {"requestId": "req_01XYZ"}
+      }
+    },
+    {
+      "id": "cc-ent-3",
+      "stream_id": "main",
+      "seq": 3,
+      "parent_id": "cc-ent-2",
+      "timestamp": "2026-10-05T09:10:13Z",
+      "kind": "user_message",
+      "source": "human",
+      "delivery": "immediate",
+      "content": [
+        {
+          "type": "tool_result",
+          "call_id": "toolu_01ReadFile",
+          "tool_name": "Read",
+          "is_error": false,
+          "content": "def test_pool(): assert True",
+          "structured_output": {"raw": {"type": "text", "filePath": "tests/test_db.py"}}
+        },
+        {
+          "type": "tool_result",
+          "call_id": "toolu_01AgentSpawn",
+          "tool_name": "Agent",
+          "is_error": false,
+          "content": "Subagent confirmed shared tmp_path race.",
+          "structured_output": {
+            "spawned_agent_id": "a0123456789abcdef",
+            "async_status": "completed"
+          }
+        }
+      ],
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "u-002",
+        "native_type": "user"
+      }
+    },
+    {
+      "id": "cc-ent-4",
+      "stream_id": "main",
+      "seq": 4,
+      "parent_id": "cc-ent-3",
+      "timestamp": "2026-10-05T09:12:00Z",
+      "kind": "user_message",
+      "source": "queued",
+      "delivery": "queue",
+      "content": [
+        {"type": "text", "text": "Also check if WAL cleanup deletes -shm before closing."}
+      ],
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "att-q-1",
+        "native_type": "attachment:queued_command",
+        "raw": {"type": "attachment", "attachment": {"type": "queued_command", "commandMode": "prompt", "prompt": [{"type": "text", "text": "Also check if WAL cleanup deletes -shm before closing."}]}}
+      }
+    },
+    {
+      "id": "cc-ent-5",
+      "stream_id": "main",
+      "seq": 5,
+      "parent_id": "cc-ent-4",
+      "timestamp": "2026-10-05T09:14:00Z",
+      "kind": "checkpoint",
+      "checkpoint_id": "fhs-001",
+      "checkpoint_kind": "file_history",
+      "files": [
+        {"path": "tests/test_db.py", "status": "modified", "backup_ref": "a1b2c3d4@v1"}
+      ],
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "fhs-001",
+        "native_type": "file-history-snapshot"
+      }
+    },
+    {
+      "id": "cc-ent-6",
+      "stream_id": "main",
+      "seq": 6,
+      "parent_id": null,
+      "logical_parent_id": "cc-ent-5",
+      "timestamp": "2026-10-05T09:16:00.500Z",
+      "kind": "compaction",
+      "trigger": "auto",
+      "summary": "Identified shared tmp_path race in tests/test_db.py and verified -shm lifecycle.",
+      "pre_tokens": 145000,
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "sys-cb-1",
+        "native_type": "system:compact_boundary",
+        "raw": {
+          "type": "system",
+          "subtype": "compact_boundary",
+          "uuid": "sys-cb-1",
+          "parentUuid": null,
+          "logicalParentUuid": "fhs-001",
+          "compactMetadata": {"trigger": "auto", "preTokens": 145000}
+        }
+      }
+    },
+    {
+      "id": "cc-ent-7",
+      "stream_id": "main",
+      "seq": 7,
+      "parent_id": "cc-ent-6",
+      "timestamp": "2026-10-05T09:16:00.100Z",
+      "kind": "user_message",
+      "source": "meta_injection",
+      "delivery": "immediate",
+      "content": [
+        {"type": "text", "text": "Summary of prior context: Identified shared tmp_path race in tests/test_db.py."}
+      ],
+      "annotations": {"isCompactSummary": true},
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "u-cs-1",
+        "native_type": "user:compact_summary"
+      }
+    },
+    {
+      "id": "cc-ent-8",
+      "stream_id": "main",
+      "seq": 8,
+      "parent_id": "cc-ent-7",
+      "timestamp": "2026-10-05T09:18:30Z",
+      "kind": "assistant_message",
+      "message_id": "msg_02Final",
+      "model": {"provider": "anthropic", "model_id": "claude-opus-4-8"},
+      "stop_reason": "end_turn",
+      "content": [
+        {"type": "text", "text": "Isolated `tmp_path` per worker and ensured `conn.close()` runs in `finally`."}
+      ],
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "a-004",
+        "native_type": "assistant"
+      }
+    },
+    {
+      "id": "cc-sub-1",
+      "stream_id": "a0123456789abcdef",
+      "seq": 9,
+      "parent_id": null,
+      "timestamp": "2026-10-05T09:10:15Z",
+      "kind": "assistant_message",
+      "message_id": "msg_sub_01",
+      "model": {"provider": "anthropic", "model_id": "claude-sonnet-4-5"},
+      "stop_reason": "end_turn",
+      "content": [
+        {"type": "text", "text": "Subagent confirmed shared tmp_path race."}
+      ],
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "sub-a-001",
+        "native_type": "assistant",
+        "native_stream_id": "a0123456789abcdef"
+      }
+    }
+  ],
+  "harness_state": {
+    "claude-code": {
+      "project_slug": "-Users-dev-code-my-app",
+      "raw_line_archive": [
+        {"type": "assistant", "uuid": "a-001", "message": {"id": "msg_01AbCdEf", "content": [{"type": "thinking", "thinking": "Let's read tests/test_db.py...", "signature": "EqoB..."}], "usage": {"input_tokens": 120, "output_tokens": 480}}},
+        {"type": "assistant", "uuid": "a-002", "parentUuid": "a-001", "message": {"id": "msg_01AbCdEf", "content": [{"type": "tool_use", "id": "toolu_01ReadFile", "name": "Read"}], "usage": {"input_tokens": 120, "output_tokens": 480}}},
+        {"type": "assistant", "uuid": "a-003", "parentUuid": "a-002", "message": {"id": "msg_01AbCdEf", "content": [{"type": "tool_use", "id": "toolu_01AgentSpawn", "name": "Agent"}], "usage": {"input_tokens": 120, "output_tokens": 480}}}
+      ],
+      "sessions_index_entry": {
+        "sessionId": "3c90f2a1-8e7b-4a91-b504-123456789abc",
+        "firstPrompt": "Investigate why tests/test_db.py is flaky...",
+        "messageCount": 8,
+        "isSidechain": false
+      },
+      "file_history_refs": ["a1b2c3d4@v1"]
+    }
+  },
+  "fidelity_report": {
+    "source_harness": "claude-code",
+    "target_harness": "claude-code",
+    "lossless": true,
+    "mode": "same_harness",
+    "degradations": []
+  }
+}

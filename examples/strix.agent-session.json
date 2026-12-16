@@ -1,0 +1,207 @@
+{
+  "spec_version": "1.0.0",
+  "session": {
+    "id": "as-strix-pentest-20261210",
+    "title": "Validate SSRF in /api/proxy",
+    "created_at": "2026-12-10T20:00:00Z",
+    "updated_at": "2026-12-10T20:14:30Z",
+    "workspace": {
+      "cwd": "/workspace/target-api",
+      "roots": ["/workspace/target-api"]
+    },
+    "origin": {
+      "harness": "strix",
+      "harness_version": "0.18.0",
+      "schema_version": "agents-sdk-sqlite-v1",
+      "surface": "cli",
+      "native_session_id": "pentest-20261210",
+      "native_path": "./strix_runs/pentest-20261210/.state/agents.db"
+    },
+    "active_state": {
+      "active_stream_id": "agent-root",
+      "active_leaf_id": "strix-ent-5",
+      "model": {"provider": "openai", "model_id": "gpt-5.4"},
+      "status": "completed"
+    },
+    "sync_cursors": {
+      "strix": {
+        "native_session_id": "pentest-20261210",
+        "native_path": "./strix_runs/pentest-20261210/.state/agents.db",
+        "last_canonical_entry_id": "strix-ent-5",
+        "native_seq": 4,
+        "native_row_count": 3,
+        "native_first_row_id": 101,
+        "native_first_row_hash": "8f21e4a0b9c7",
+        "compaction_epoch": 1,
+        "last_synced_at": "2026-12-10T20:14:30Z"
+      }
+    }
+  },
+  "streams": [
+    {
+      "id": "agent-root",
+      "kind": "main",
+      "depth": 0,
+      "name": "Root Pentest Coordinator",
+      "role": "coordinator",
+      "status": "completed",
+      "active_leaf_id": "strix-ent-5"
+    },
+    {
+      "id": "agent-ssrf-01",
+      "kind": "subagent",
+      "parent_stream_id": "agent-root",
+      "spawned_by_entry_id": "strix-ent-1",
+      "spawned_by_tool_call_id": "call_create_ssrf_01",
+      "depth": 1,
+      "name": "SSRF Prober",
+      "role": "exploit_validator",
+      "status": "completed",
+      "wait_kind": null
+    }
+  ],
+  "entries": [
+    {
+      "id": "strix-ent-0",
+      "stream_id": "agent-root",
+      "seq": 0,
+      "parent_id": null,
+      "timestamp": "2026-12-10T20:00:00Z",
+      "kind": "user_message",
+      "source": "human",
+      "delivery": "immediate",
+      "content": [{"type": "text", "text": "Test http://localhost:3000/api/proxy for SSRF and verify PoC."}],
+      "origin": {"harness": "strix", "native_id": "1", "native_type": "message:user", "native_stream_id": "agent-root", "native_seq": 1}
+    },
+    {
+      "id": "strix-ent-1",
+      "stream_id": "agent-root",
+      "seq": 1,
+      "parent_id": "strix-ent-0",
+      "timestamp": "2026-12-10T20:01:00Z",
+      "kind": "assistant_message",
+      "model": {"provider": "openai", "model_id": "gpt-5.4"},
+      "content": [
+        {
+          "type": "tool_call",
+          "call_id": "call_create_ssrf_01",
+          "name": "create_agent",
+          "canonical_tool": "spawn_agent",
+          "arguments": {"name": "SSRF Prober", "task": "Probe /api/proxy against internal metadata"}
+        }
+      ],
+      "origin": {"harness": "strix", "native_id": "2", "native_type": "function_call", "native_stream_id": "agent-root", "native_seq": 2}
+    },
+    {
+      "id": "strix-ent-2",
+      "stream_id": "agent-ssrf-01",
+      "seq": 2,
+      "parent_id": null,
+      "timestamp": "2026-12-10T20:03:00Z",
+      "kind": "permission_event",
+      "action": "caido_proxy_replay",
+      "target": "http://169.254.169.254/latest/meta-data/",
+      "allow": true,
+      "scope": "once",
+      "summary": "Approved internal metadata SSRF PoC request",
+      "content": "GET /api/proxy?url=http://169.254.169.254/latest/meta-data/",
+      "rule_source": "interactive_user",
+      "origin": {"harness": "strix", "native_id": "appr-1", "native_type": "approval_history"}
+    },
+    {
+      "id": "strix-ent-3",
+      "stream_id": "agent-ssrf-01",
+      "seq": 3,
+      "parent_id": "strix-ent-2",
+      "timestamp": "2026-12-10T20:03:15Z",
+      "kind": "tool_execution",
+      "call_id": "call_browser_shot_1",
+      "tool_name": "agent_browser",
+      "canonical_tool": "custom",
+      "status": "completed",
+      "is_error": false,
+      "content": [
+        {
+          "type": "media",
+          "media_type": "image",
+          "mime_type": "image/png",
+          "encoding": "elided",
+          "elided_placeholder": "[older screenshot elided to bound context memory]"
+        }
+      ],
+      "origin": {"harness": "strix", "native_id": "3", "native_type": "function_call_output", "native_stream_id": "agent-ssrf-01", "native_seq": 3}
+    },
+    {
+      "id": "strix-ent-4",
+      "stream_id": "agent-root",
+      "seq": 4,
+      "parent_id": "strix-ent-1",
+      "timestamp": "2026-12-10T20:10:00Z",
+      "kind": "compaction",
+      "trigger": "destructive_rewrite",
+      "summary": "<conversation-checkpoint>Confirmed high-severity SSRF on /api/proxy via 169.254.169.254.</conversation-checkpoint>",
+      "pre_tokens": 96000,
+      "post_tokens": 4200,
+      "origin": {"harness": "strix", "native_id": "101", "native_type": "conversation_checkpoint", "native_stream_id": "agent-root", "native_seq": 101}
+    },
+    {
+      "id": "strix-ent-5",
+      "stream_id": "agent-root",
+      "seq": 5,
+      "parent_id": "strix-ent-4",
+      "timestamp": "2026-12-10T20:14:30Z",
+      "kind": "assistant_message",
+      "model": {"provider": "openai", "model_id": "gpt-5.4"},
+      "stop_reason": "stop",
+      "content": [{"type": "text", "text": "Confirmed SSRF in proxy-handler.ts:24 and generated STR-00847 report."}],
+      "origin": {"harness": "strix", "native_id": "104", "native_type": "message:assistant", "native_stream_id": "agent-root", "native_seq": 104}
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "strix-vulns",
+      "kind": "vulnerability_report",
+      "relative_path": "vulnerabilities.json",
+      "mime_type": "application/json",
+      "encoding": "json",
+      "content": [
+        {"id": "STR-00847", "title": "SSRF via URL parameter in /api/proxy", "severity": "high", "cvss": 8.6}
+      ]
+    }
+  ],
+  "harness_state": {
+    "strix": {
+      "run_name": "pentest-20261210",
+      "targets_info": [{"original": "http://localhost:3000", "type": "web_app"}],
+      "user_instruction": "Test http://localhost:3000/api/proxy for SSRF and verify PoC.",
+      "coordinator_snapshot": {
+        "statuses": {"agent-root": "completed", "agent-ssrf-01": "completed"},
+        "parent_of": {"agent-root": null, "agent-ssrf-01": "agent-root"},
+        "names": {"agent-root": "Root Pentest Coordinator", "agent-ssrf-01": "SSRF Prober"},
+        "metadata": {"agent-root": {"role": "coordinator"}},
+        "pending_counts": {"agent-root": 0, "agent-ssrf-01": 0},
+        "recovery_counts": {"agent-root": 0},
+        "idle_resume_counts": {"agent-root": 1},
+        "wait_kinds": {},
+        "mailboxes": {},
+        "errors": {},
+        "budget_stopped": false,
+        "reserve_stopped": false,
+        "budget_paused": false,
+        "operator_paused": false,
+        "operator_hold": false,
+        "pause_reason": null,
+        "pause_detail": null
+      },
+      "approval_history_path_hash": "9a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d",
+      "destructive_compaction_count": 1
+    }
+  },
+  "fidelity_report": {
+    "source_harness": "strix",
+    "target_harness": "strix",
+    "lossless": true,
+    "mode": "same_harness",
+    "degradations": []
+  }
+}

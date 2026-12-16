@@ -1,0 +1,303 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ExaDev/agent-session/main/schema/agent-session-stream.schema.json",
+  "title": "Agent Session Stream Frame v1.0.0",
+  "description": "Append-only JSONL stream frame schema referencing agent-session.schema.json as the single source of truth.",
+  "oneOf": [
+    {
+      "title": "Header Frame",
+      "description": "First frame initializing session metadata and Agent Session specification version.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame",
+        "spec_version",
+        "session"
+      ],
+      "properties": {
+        "frame": {
+          "const": "header"
+        },
+        "spec_version": {
+          "const": "1.0.0"
+        },
+        "extensions": {
+          "$ref": "agent-session.schema.json#/$defs/ExtensionDeclarationMap"
+        },
+        "session": {
+          "$ref": "agent-session.schema.json#/$defs/SessionMetadata"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$"
+        }
+      }
+    },
+    {
+      "title": "Execution Stream Frame",
+      "description": "Declares or updates an ExecutionStream (main, subagent, fork_branch, etc.).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame",
+        "stream"
+      ],
+      "properties": {
+        "frame": {
+          "const": "stream"
+        },
+        "stream": {
+          "$ref": "agent-session.schema.json#/$defs/ExecutionStream"
+        }
+      }
+    },
+    {
+      "title": "Session Entry Frame",
+      "description": "Appends one canonical SessionEntry to the timeline.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame",
+        "entry"
+      ],
+      "properties": {
+        "frame": {
+          "const": "entry"
+        },
+        "entry": {
+          "$ref": "agent-session.schema.json#/$defs/SessionEntry"
+        }
+      }
+    },
+    {
+      "title": "Artifact Frame",
+      "description": "Appends an ExternalArtifact sidecar record.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame",
+        "artifact"
+      ],
+      "properties": {
+        "frame": {
+          "const": "artifact"
+        },
+        "artifact": {
+          "$ref": "agent-session.schema.json#/$defs/ExternalArtifact"
+        }
+      }
+    },
+    {
+      "title": "Harness State Frame",
+      "description": "Records auxiliary harness-specific state for one harness, validated strictly against the corresponding *HarnessState schema or #extStreamHarnessState.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame",
+        "harness",
+        "state"
+      ],
+      "properties": {
+        "frame": {
+          "const": "harness_state"
+        },
+        "harness": {
+          "$ref": "agent-session.schema.json#/$defs/HarnessName"
+        },
+        "state": {
+          "type": "object"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "harness": {
+                "const": "codex"
+              }
+            },
+            "required": [
+              "harness"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "$ref": "agent-session.schema.json#/$defs/CodexHarnessState"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "harness": {
+                "const": "claude-code"
+              }
+            },
+            "required": [
+              "harness"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "$ref": "agent-session.schema.json#/$defs/ClaudeCodeHarnessState"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "harness": {
+                "const": "agy"
+              }
+            },
+            "required": [
+              "harness"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "$ref": "agent-session.schema.json#/$defs/AgyHarnessState"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "harness": {
+                "const": "pi"
+              }
+            },
+            "required": [
+              "harness"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "$ref": "agent-session.schema.json#/$defs/PiHarnessState"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "harness": {
+                "const": "t3code"
+              }
+            },
+            "required": [
+              "harness"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "$ref": "agent-session.schema.json#/$defs/T3CodeHarnessState"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "harness": {
+                "const": "strix"
+              }
+            },
+            "required": [
+              "harness"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "$ref": "agent-session.schema.json#/$defs/StrixHarnessState"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "harness": {
+                "const": "kilo"
+              }
+            },
+            "required": [
+              "harness"
+            ]
+          },
+          "then": {
+            "properties": {
+              "state": {
+                "$ref": "agent-session.schema.json#/$defs/KiloHarnessState"
+              }
+            }
+          }
+        },
+        {
+          "$dynamicRef": "#extStreamHarnessState"
+        }
+      ]
+    },
+    {
+      "title": "Sync Cursor Frame",
+      "description": "Updates the bidirectional delta sync cursor for a bound harness.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame",
+        "harness",
+        "cursor"
+      ],
+      "properties": {
+        "frame": {
+          "const": "cursor"
+        },
+        "harness": {
+          "$ref": "agent-session.schema.json#/$defs/HarnessName"
+        },
+        "cursor": {
+          "$ref": "agent-session.schema.json#/$defs/SyncCursor"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$"
+        }
+      }
+    },
+    {
+      "title": "Tunnel Envelope Frame",
+      "description": "Appends a lossless TunnelEnvelope frame.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame",
+        "envelope"
+      ],
+      "properties": {
+        "frame": {
+          "const": "tunnel_envelope"
+        },
+        "envelope": {
+          "$ref": "agent-session.schema.json#/$defs/TunnelEnvelope"
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "ExtStreamHarnessState": {
+      "$dynamicAnchor": "extStreamHarnessState",
+      "description": "Dynamic extension hook for validating state on harness_state frames of custom harnesses."
+    }
+  }
+}

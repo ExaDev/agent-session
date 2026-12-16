@@ -1,0 +1,186 @@
+{
+  "spec_version": "1.0.0",
+  "session": {
+    "id": "as-t3-thr_01J9XYZABC123456",
+    "title": "Add OAuth token refresh orchestration",
+    "created_at": "2026-11-18T16:00:00Z",
+    "updated_at": "2026-11-18T16:12:40Z",
+    "workspace": {
+      "cwd": "/Users/dev/repos/payments-api",
+      "roots": ["/Users/dev/repos/payments-api"],
+      "project_id": "proj_payments_api",
+      "git": {
+        "branch": "feat/oauth-refresh",
+        "sha": "4411aa22bb33cc44",
+        "worktree_type": "git_worktree"
+      },
+      "sandboxes": []
+    },
+    "origin": {
+      "harness": "t3code",
+      "harness_version": "0.1.13",
+      "schema_version": "orchestration-v2",
+      "surface": "desktop",
+      "native_session_id": "thr_01J9XYZABC123456",
+      "native_path": "~/.t3/userdata/statev2.sqlite"
+    },
+    "active_state": {
+      "active_stream_id": "main",
+      "active_leaf_id": "t3-ent-5",
+      "model": {"provider": "openai", "model_id": "gpt-5.4"},
+      "interaction_mode": "build",
+      "runtime_mode": "auto-approve",
+      "status": "idle"
+    },
+    "provider_bindings": [
+      {
+        "harness": "codex",
+        "provider": "codex",
+        "driver": "codex-app-server",
+        "provider_instance_id": "codex-default",
+        "provider_session_id": "ps_01J9ABC",
+        "provider_thread_id": "019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70",
+        "status": "idle",
+        "model": {"provider": "openai", "model_id": "gpt-5.4"},
+        "updated_at": "2026-11-18T16:10:00Z"
+      },
+      {
+        "harness": "claude-code",
+        "provider": "claudeCode",
+        "driver": "claude-agent-sdk",
+        "provider_instance_id": "claude-default",
+        "provider_session_id": "ps_01J9DEF",
+        "provider_thread_id": "3c90f2a1-8e7b-4a91-b504-123456789abc",
+        "status": "completed",
+        "model": {"provider": "anthropic", "model_id": "claude-sonnet-4-5"},
+        "updated_at": "2026-11-18T16:12:40Z"
+      }
+    ]
+  },
+  "streams": [
+    {
+      "id": "main",
+      "kind": "main",
+      "depth": 0,
+      "active_leaf_id": "t3-ent-5",
+      "status": "idle"
+    },
+    {
+      "id": "node_run2_sub",
+      "kind": "orchestration_node",
+      "parent_stream_id": "main",
+      "spawned_by_entry_id": "t3-ent-2",
+      "depth": 1,
+      "name": "Handoff Execution Node",
+      "role": "claudeCode",
+      "status": "completed"
+    }
+  ],
+  "entries": [
+    {
+      "id": "t3-ent-0",
+      "stream_id": "main",
+      "seq": 0,
+      "parent_id": null,
+      "timestamp": "2026-11-18T16:00:00Z",
+      "kind": "user_message",
+      "source": "human",
+      "delivery": "immediate",
+      "content": [{"type": "text", "text": "Implement rotating OAuth refresh token persistence."}],
+      "origin": {"harness": "t3code", "native_id": "msg_01", "native_type": "orchestration_v2_projection_messages", "native_seq": 1}
+    },
+    {
+      "id": "t3-ent-1",
+      "stream_id": "main",
+      "seq": 1,
+      "parent_id": "t3-ent-0",
+      "timestamp": "2026-11-18T16:02:00Z",
+      "kind": "plan",
+      "plan_id": "plan_01",
+      "title": "Token Rotation Plan",
+      "status": "approved",
+      "format": "markdown",
+      "content": "1. Store refresh_token_hash in SQLite\n2. Rotate atomically on 401",
+      "origin": {"harness": "t3code", "native_id": "plan_01", "native_type": "orchestration_v2_projection_plans", "native_seq": 2}
+    },
+    {
+      "id": "t3-ent-2",
+      "stream_id": "main",
+      "seq": 2,
+      "parent_id": "t3-ent-1",
+      "timestamp": "2026-11-18T16:05:00Z",
+      "kind": "tool_execution",
+      "call_id": "ti_01",
+      "tool_name": "edit_file",
+      "canonical_tool": "edit_file",
+      "status": "completed",
+      "arguments": {"path": "src/auth/refresh.ts"},
+      "is_error": false,
+      "content": [{"type": "text", "text": "Updated src/auth/refresh.ts"}],
+      "origin": {"harness": "t3code", "native_id": "ti_01", "native_type": "orchestration_v2_projection_turn_items", "native_seq": 3}
+    },
+    {
+      "id": "t3-ent-3",
+      "stream_id": "main",
+      "seq": 3,
+      "parent_id": "t3-ent-2",
+      "timestamp": "2026-11-18T16:06:00Z",
+      "kind": "checkpoint",
+      "checkpoint_id": "chk_01",
+      "scope_id": "scope_run1",
+      "checkpoint_kind": "diff_blob",
+      "from_seq": 0,
+      "to_seq": 1,
+      "diff_text": "--- a/src/auth/refresh.ts\n+++ b/src/auth/refresh.ts\n@@ -1 +1 @@\n+rotate();\n",
+      "files": [{"path": "src/auth/refresh.ts", "status": "modified", "additions": 1, "deletions": 0}],
+      "origin": {"harness": "t3code", "native_id": "chk_01", "native_type": "checkpoint_diff_blobs", "native_seq": 4}
+    },
+    {
+      "id": "t3-ent-4",
+      "stream_id": "main",
+      "seq": 4,
+      "parent_id": "t3-ent-3",
+      "timestamp": "2026-11-18T16:10:05Z",
+      "kind": "system_event",
+      "subtype": "context_handoff",
+      "level": "info",
+      "message": "Portable handoff prepared from Codex to Claude Code for review run 2.",
+      "data": {"context_handoff_id": "hoff_01", "strategy": "portable_handoff", "target_run_id": "run_02"},
+      "origin": {"harness": "t3code", "native_id": "evt_10", "native_type": "orchestration_v2_events", "native_seq": 10}
+    },
+    {
+      "id": "t3-ent-5",
+      "stream_id": "main",
+      "seq": 5,
+      "parent_id": "t3-ent-4",
+      "timestamp": "2026-11-18T16:12:40Z",
+      "kind": "assistant_message",
+      "model": {"provider": "anthropic", "model_id": "claude-sonnet-4-5"},
+      "stop_reason": "end_turn",
+      "content": [{"type": "text", "text": "Reviewed refresh rotation logic and verified atomic DB transaction."}],
+      "origin": {"harness": "t3code", "native_id": "msg_02", "native_type": "orchestration_v2_projection_messages", "native_seq": 15}
+    }
+  ],
+  "harness_state": {
+    "t3code": {
+      "db_schema_version": 149,
+      "project_id": "proj_payments_api",
+      "fork_run_ids": ["run_01", "run_02"],
+      "runs": [
+        {"run_id": "run_01", "ordinal": 1, "provider": "codex", "status": "completed"},
+        {"run_id": "run_02", "ordinal": 2, "provider": "claudeCode", "status": "completed"}
+      ],
+      "run_attempts": [{"attempt_id": "att_01", "run_id": "run_01", "attempt_ordinal": 1}],
+      "nodes": [{"node_id": "node_run2_sub", "root_node_id": "node_root", "kind": "agent", "status": "completed"}],
+      "projection_metadata": [{"projection_name": "orchestration_v2", "schema_version": 149, "last_sequence": 15}],
+      "context_handoffs": [{"context_handoff_id": "hoff_01", "target_run_id": "run_02", "strategy": "portable_handoff", "status": "completed"}]
+    }
+  },
+  "fidelity_report": {
+    "source_harness": "t3code",
+    "target_harness": "t3code",
+    "lossless": true,
+    "mode": "same_harness",
+    "degradations": []
+  }
+}

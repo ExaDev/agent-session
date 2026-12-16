@@ -1,0 +1,199 @@
+{
+  "spec_version": "1.0.0",
+  "session": {
+    "id": "as-sync-019b9999-aaaa-7bbb-cccc-111122223333",
+    "title": "Cross-harness auth refactor (Claude Code -> Codex -> AGY -> Pi)",
+    "created_at": "2026-12-15T10:00:00Z",
+    "updated_at": "2026-12-15T10:15:00Z",
+    "workspace": {
+      "cwd": "/workspace/auth-service",
+      "roots": ["/workspace/auth-service"],
+      "git": {"branch": "feat/jwks-cache", "worktree_type": "main"}
+    },
+    "origin": {
+      "harness": "claude-code",
+      "harness_version": "2.1.330",
+      "surface": "cli",
+      "native_session_id": "cc-sync-1111"
+    },
+    "active_state": {
+      "active_stream_id": "main",
+      "active_leaf_id": "sync-ent-4",
+      "model": {"provider": "google", "model_id": "gemini-4-neon"},
+      "status": "idle"
+    },
+    "sync_cursors": {
+      "claude-code": {
+        "native_session_id": "cc-sync-1111",
+        "native_path": "~/.claude/projects/-workspace-auth-service/cc-sync-1111.jsonl",
+        "last_canonical_entry_id": "sync-ent-4",
+        "native_byte_offset": 1940,
+        "native_seq": 4,
+        "last_synced_at": "2026-12-15T10:15:00Z"
+      },
+      "codex": {
+        "native_session_id": "codex-sync-2222",
+        "native_path": "~/.codex/sessions/2026/12/15/rollout-2026-12-15T10-00-00-codex-sync-2222.jsonl",
+        "last_canonical_entry_id": "sync-ent-4",
+        "native_byte_offset": 2410,
+        "native_seq": 4,
+        "last_synced_at": "2026-12-15T10:15:00Z"
+      },
+      "agy": {
+        "native_session_id": "agy-sync-3333",
+        "native_path": "~/.gemini/antigravity-cli/conversations/agy-sync-3333.db",
+        "last_canonical_entry_id": "sync-ent-4",
+        "native_seq": 4,
+        "last_synced_at": "2026-12-15T10:15:00Z"
+      },
+      "pi": {
+        "native_session_id": "pi-sync-4444",
+        "native_path": "~/.pi/agent/sessions/--workspace-auth-service--/2026-12-15T10-00-00Z_pi-sync-4444.jsonl",
+        "last_canonical_entry_id": "sync-ent-4",
+        "native_byte_offset": 3120,
+        "native_seq": 5,
+        "last_synced_at": "2026-12-15T10:15:00Z"
+      }
+    }
+  },
+  "streams": [
+    {
+      "id": "main",
+      "kind": "main",
+      "depth": 0,
+      "active_leaf_id": "sync-ent-4"
+    }
+  ],
+  "entries": [
+    {
+      "id": "sync-ent-0",
+      "stream_id": "main",
+      "seq": 0,
+      "parent_id": null,
+      "timestamp": "2026-12-15T10:00:00Z",
+      "kind": "user_message",
+      "source": "human",
+      "delivery": "immediate",
+      "content": [{"type": "text", "text": "Audit JWT verification in src/jwt.ts"}],
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "cc-u1",
+        "native_type": "user",
+        "native_seq": 0
+      }
+    },
+    {
+      "id": "sync-ent-1",
+      "stream_id": "main",
+      "seq": 1,
+      "parent_id": "sync-ent-0",
+      "timestamp": "2026-12-15T10:01:00Z",
+      "kind": "assistant_message",
+      "message_id": "msg_cc_01",
+      "model": {"provider": "anthropic", "model_id": "claude-opus-4-8"},
+      "stop_reason": "tool_use",
+      "content": [
+        {"type": "reasoning", "text": "Read src/jwt.ts first.", "signature": "AnthropicSig..."},
+        {"type": "tool_call", "call_id": "toolu_1", "name": "Read", "canonical_tool": "read_file", "arguments": {"file_path": "src/jwt.ts"}}
+      ],
+      "origin": {
+        "harness": "claude-code",
+        "native_id": "cc-a1",
+        "native_type": "assistant",
+        "native_seq": 1
+      }
+    },
+    {
+      "id": "sync-ent-2",
+      "stream_id": "main",
+      "seq": 2,
+      "parent_id": "sync-ent-1",
+      "timestamp": "2026-12-15T10:05:00Z",
+      "kind": "user_message",
+      "source": "human",
+      "delivery": "immediate",
+      "content": [{"type": "text", "text": "Switch to Codex: patch src/jwt.ts to enforce aud and iss."}],
+      "origin": {
+        "harness": "codex",
+        "native_id": "ord-2",
+        "native_type": "event_msg",
+        "native_seq": 2
+      }
+    },
+    {
+      "id": "sync-ent-3",
+      "stream_id": "main",
+      "seq": 3,
+      "parent_id": "sync-ent-2",
+      "timestamp": "2026-12-15T10:06:00Z",
+      "kind": "assistant_message",
+      "model": {"provider": "openai", "model_id": "gpt-5.4"},
+      "stop_reason": "stop",
+      "content": [{"type": "text", "text": "Patched src/jwt.ts to require strict issuer and audience verification."}],
+      "origin": {
+        "harness": "codex",
+        "native_id": "ord-3",
+        "native_type": "response_item",
+        "native_seq": 3
+      }
+    },
+    {
+      "id": "sync-ent-4",
+      "stream_id": "main",
+      "seq": 4,
+      "parent_id": "sync-ent-3",
+      "timestamp": "2026-12-15T10:12:00Z",
+      "kind": "assistant_message",
+      "model": {"provider": "google", "model_id": "gemini-4-neon"},
+      "stop_reason": "stop",
+      "content": [{"type": "text", "text": "Verified test coverage across JWKS rotation edge cases via AGY."}],
+      "origin": {
+        "harness": "agy",
+        "native_id": "4",
+        "native_type": "PLANNER_RESPONSE",
+        "native_seq": 4
+      }
+    },
+    {
+      "id": "sync-ent-5",
+      "stream_id": "main",
+      "seq": 5,
+      "parent_id": "sync-ent-4",
+      "timestamp": "2026-12-15T10:15:00Z",
+      "kind": "custom",
+      "custom_type": "agent-session.envelope.v1",
+      "participates_in_context": false,
+      "display": false,
+      "data": {
+        "envelope_version": "1.0.0",
+        "source_harness": "claude-code",
+        "encoding": "json",
+        "entry_origins": [
+          {"harness": "claude-code", "native_id": "cc-a1", "native_type": "assistant", "raw": {"signature_preserved": true}}
+        ],
+        "checksum_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "created_at": "2026-12-15T10:15:00Z"
+      },
+      "origin": {
+        "harness": "pi",
+        "native_id": "pi-tun-5",
+        "native_type": "custom",
+        "native_seq": 5
+      }
+    }
+  ],
+  "fidelity_report": {
+    "source_harness": "claude-code",
+    "target_harness": "pi",
+    "lossless": true,
+    "mode": "delta_sync",
+    "degradations": [
+      {
+        "code": "STRIPPED_CRYPTO_REASONING",
+        "entry_id": "sync-ent-1",
+        "stream_id": "main",
+        "message": "Anthropic thinking.signature stripped from foreign projections into Codex/AGY, preserved verbatim inside origin.raw and agent-session.envelope.v1 tunnel."
+      }
+    ]
+  }
+}

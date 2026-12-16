@@ -1,0 +1,483 @@
+{
+  "spec_version": "1.0.0",
+  "session": {
+    "id": "as-codex-019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70",
+    "title": "Fix SQLite WAL contention in rollout indexer",
+    "created_at": "2026-10-01T14:22:10Z",
+    "updated_at": "2026-10-01T14:28:45Z",
+    "archived_at": null,
+    "workspace": {
+      "cwd": "/workspace/app",
+      "roots": ["/workspace/app"],
+      "project_id": null,
+      "git": {
+        "branch": "fix/wal-busy-timeout",
+        "sha": "9f3d8a12b4c5e6f7a8b9c0d1e2f3a4b5c6d7e8f9",
+        "origin_url": "https://github.com/acme/app.git",
+        "worktree_type": "main"
+      },
+      "sandboxes": []
+    },
+    "origin": {
+      "harness": "codex",
+      "harness_version": "0.159.2",
+      "schema_version": "rollout-v1",
+      "surface": "cli",
+      "native_session_id": "019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70",
+      "native_path": "~/.codex/sessions/2026/10/01/rollout-2026-10-01T14-22-10-019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70.jsonl",
+      "parent_session_ref": null,
+      "raw_metadata": {
+        "source": "cli",
+        "thread_source": "interactive",
+        "model_provider": "openai",
+        "base_instructions": {
+          "text": "You are Codex, an engineering assistant."
+        }
+      }
+    },
+    "active_state": {
+      "active_stream_id": "main",
+      "active_leaf_id": "codex-ent-8",
+      "model": {
+        "provider": "openai",
+        "model_id": "gpt-5.4",
+        "variant": "high",
+        "display_name": "GPT-5.4"
+      },
+      "agent_name": "codex",
+      "thinking_level": "high",
+      "interaction_mode": "interactive",
+      "runtime_mode": "workspace-write",
+      "status": "idle",
+      "revert_state": null
+    },
+    "usage_totals": {
+      "input_tokens": 12400,
+      "output_tokens": 920,
+      "reasoning_tokens": 410,
+      "cache_read_tokens": 8000,
+      "cache_write_tokens": 0,
+      "cached_input_tokens": 8000,
+      "total_tokens": 13320
+    },
+    "provider_bindings": [],
+    "sync_cursors": {
+      "codex": {
+        "native_session_id": "019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70",
+        "native_path": "~/.codex/sessions/2026/10/01/rollout-2026-10-01T14-22-10-019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70.jsonl",
+        "last_canonical_entry_id": "codex-ent-8",
+        "native_seq": 8,
+        "compaction_epoch": 1,
+        "last_synced_at": "2026-10-01T14:28:45Z"
+      }
+    }
+  },
+  "streams": [
+    {
+      "id": "main",
+      "kind": "main",
+      "parent_stream_id": null,
+      "depth": 0,
+      "name": "Root Codex Thread",
+      "role": "default",
+      "status": "idle",
+      "active_leaf_id": "codex-ent-8",
+      "model": {
+        "provider": "openai",
+        "model_id": "gpt-5.4",
+        "variant": "high"
+      }
+    },
+    {
+      "id": "subagent-reviewer",
+      "kind": "subagent",
+      "parent_stream_id": "main",
+      "spawned_by_entry_id": "codex-ent-6",
+      "spawned_by_tool_call_id": "call_spawn_rev_1",
+      "depth": 1,
+      "name": "WAL Concurrency Reviewer",
+      "role": "reviewer",
+      "nickname": "maren",
+      "agent_path": "/main/reviewer-1",
+      "status": "completed",
+      "raw_metadata": {
+        "subagent_history_start_ordinal": 4,
+        "multi_agent_version": "v2"
+      }
+    }
+  ],
+  "entries": [
+    {
+      "id": "codex-ent-0",
+      "stream_id": "main",
+      "seq": 0,
+      "parent_id": null,
+      "timestamp": "2026-10-01T14:22:10Z",
+      "kind": "system_context",
+      "mode": "full",
+      "content": "You are Codex, an engineering assistant.",
+      "tools_added": [
+        {"name": "exec_command", "description": "Run shell command in sandbox"},
+        {"name": "apply_patch", "description": "Apply unified patch to workspace files"}
+      ],
+      "origin": {
+        "harness": "codex",
+        "native_id": "ord-0",
+        "native_type": "session_meta",
+        "native_stream_id": "019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70",
+        "native_seq": 0,
+        "raw": {
+          "timestamp": "2026-10-01T14:22:10Z",
+          "ordinal": 0,
+          "type": "session_meta",
+          "payload": {
+            "session_id": "019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70",
+            "id": "019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70",
+            "timestamp": "2026-10-01T14:22:10Z",
+            "cwd": "/workspace/app",
+            "originator": "codex_cli_rs",
+            "cli_version": "0.159.2",
+            "source": "cli",
+            "model_provider": "openai",
+            "dynamic_tools": [{"name": "exec_command"}, {"name": "apply_patch"}]
+          }
+        }
+      }
+    },
+    {
+      "id": "codex-ent-1",
+      "stream_id": "main",
+      "seq": 1,
+      "parent_id": "codex-ent-0",
+      "timestamp": "2026-10-01T14:22:11Z",
+      "kind": "system_event",
+      "subtype": "turn_context",
+      "level": "info",
+      "data": {
+        "cwd": "/workspace/app",
+        "approval_policy": "on-request",
+        "sandbox_policy": "workspace-write",
+        "model": "gpt-5.4",
+        "reasoning_effort": "high"
+      },
+      "origin": {
+        "harness": "codex",
+        "native_id": "ord-1",
+        "native_type": "turn_context",
+        "native_seq": 1,
+        "raw": {
+          "timestamp": "2026-10-01T14:22:11Z",
+          "ordinal": 1,
+          "type": "turn_context",
+          "payload": {
+            "cwd": "/workspace/app",
+            "approval_policy": "on-request",
+            "sandbox_policy": "workspace-write",
+            "model": "gpt-5.4"
+          }
+        }
+      }
+    },
+    {
+      "id": "codex-ent-2",
+      "stream_id": "main",
+      "seq": 2,
+      "parent_id": "codex-ent-1",
+      "timestamp": "2026-10-01T14:22:12Z",
+      "kind": "user_message",
+      "source": "meta_injection",
+      "delivery": "immediate",
+      "content": [
+        {"type": "text", "text": "<environment_context><cwd>/workspace/app</cwd><shell>bash</shell></environment_context>"}
+      ],
+      "origin": {
+        "harness": "codex",
+        "native_id": "ord-2",
+        "native_type": "response_item",
+        "native_seq": 2,
+        "raw": {
+          "timestamp": "2026-10-01T14:22:12Z",
+          "ordinal": 2,
+          "type": "response_item",
+          "payload": {
+            "type": "message",
+            "role": "user",
+            "content": [{"type": "input_text", "text": "<environment_context><cwd>/workspace/app</cwd><shell>bash</shell></environment_context>"}]
+          },
+          "metadata": {
+            "history_sequence": 1,
+            "retain_across_windows": true
+          }
+        }
+      }
+    },
+    {
+      "id": "codex-ent-3",
+      "stream_id": "main",
+      "seq": 3,
+      "parent_id": "codex-ent-2",
+      "timestamp": "2026-10-01T14:22:15Z",
+      "kind": "user_message",
+      "source": "human",
+      "delivery": "immediate",
+      "content": [
+        {"type": "text", "text": "Fix SQLITE_BUSY in src/db.rs by adding busy_timeout before setting WAL."}
+      ],
+      "annotations": {"codex_ui_channel": "event_msg"},
+      "origin": {
+        "harness": "codex",
+        "native_id": "ord-3",
+        "native_type": "event_msg",
+        "native_seq": 3,
+        "raw": {
+          "timestamp": "2026-10-01T14:22:15Z",
+          "ordinal": 3,
+          "type": "event_msg",
+          "payload": {
+            "type": "user_message",
+            "message": "Fix SQLITE_BUSY in src/db.rs by adding busy_timeout before setting WAL."
+          }
+        }
+      }
+    },
+    {
+      "id": "codex-ent-4",
+      "stream_id": "main",
+      "seq": 4,
+      "parent_id": "codex-ent-3",
+      "timestamp": "2026-10-01T14:22:20Z",
+      "kind": "assistant_message",
+      "model": {"provider": "openai", "model_id": "gpt-5.4", "variant": "high"},
+      "thinking_level": "high",
+      "stop_reason": "tool_calls",
+      "content": [
+        {
+          "type": "reasoning",
+          "text": "I should inspect src/db.rs and apply a patch placing PRAGMA busy_timeout = 5000 before WAL.",
+          "encrypted_content": "gAAAAABnCodexEncryptedReasoningToken..."
+        },
+        {
+          "type": "tool_call",
+          "call_id": "call_patch_1",
+          "name": "apply_patch",
+          "canonical_tool": "edit_file",
+          "arguments": {"patch": "*** Begin Patch\n*** Update File: src/db.rs\n@@ -10,1 +10,2 @@\n+PRAGMA busy_timeout = 5000;\n PRAGMA journal_mode = WAL;\n*** End Patch"}
+        }
+      ],
+      "origin": {
+        "harness": "codex",
+        "native_id": "ord-4",
+        "native_type": "response_item",
+        "native_seq": 4,
+        "raw": {
+          "timestamp": "2026-10-01T14:22:20Z",
+          "ordinal": 4,
+          "type": "response_item",
+          "payload": {
+            "type": "function_call",
+            "call_id": "call_patch_1",
+            "name": "apply_patch"
+          },
+          "metadata": {
+            "history_sequence": 2,
+            "sampled_through_sequence": 2
+          }
+        }
+      }
+    },
+    {
+      "id": "codex-ent-5",
+      "stream_id": "main",
+      "seq": 5,
+      "parent_id": "codex-ent-4",
+      "timestamp": "2026-10-01T14:22:21Z",
+      "kind": "tool_execution",
+      "call_id": "call_patch_1",
+      "tool_name": "apply_patch",
+      "canonical_tool": "edit_file",
+      "source_assistant_entry_id": "codex-ent-4",
+      "status": "completed",
+      "is_error": false,
+      "content": [{"type": "text", "text": "Success. Updated the following files:\nM src/db.rs"}],
+      "structured_output": {
+        "files_changed": [
+          {"path": "src/db.rs", "status": "modified", "additions": 1, "deletions": 0}
+        ]
+      },
+      "origin": {
+        "harness": "codex",
+        "native_id": "ord-5",
+        "native_type": "response_item",
+        "native_seq": 5,
+        "raw": {
+          "timestamp": "2026-10-01T14:22:21Z",
+          "ordinal": 5,
+          "type": "response_item",
+          "payload": {
+            "type": "function_call_output",
+            "call_id": "call_patch_1",
+            "output": "Success. Updated the following files:\nM src/db.rs"
+          }
+        }
+      }
+    },
+    {
+      "id": "codex-ent-6",
+      "stream_id": "main",
+      "seq": 6,
+      "parent_id": "codex-ent-5",
+      "timestamp": "2026-10-01T14:25:00Z",
+      "kind": "compaction",
+      "trigger": "auto",
+      "summary": "Added PRAGMA busy_timeout = 5000 before PRAGMA journal_mode = WAL in src/db.rs.",
+      "window_id": "win_01",
+      "window_number": 1,
+      "pre_tokens": 11800,
+      "post_tokens": 1450,
+      "replacement_entries": [
+        {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Fix SQLITE_BUSY in src/db.rs"}]},
+        {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "Compaction handoff summary: src/db.rs updated."}]}
+      ],
+      "origin": {
+        "harness": "codex",
+        "native_id": "ord-6",
+        "native_type": "compacted",
+        "native_seq": 6,
+        "raw": {
+          "timestamp": "2026-10-01T14:25:00Z",
+          "ordinal": 6,
+          "type": "compacted",
+          "payload": {
+            "message": "Added PRAGMA busy_timeout = 5000 before PRAGMA journal_mode = WAL in src/db.rs.",
+            "window_id": "win_01",
+            "window_number": 1
+          }
+        }
+      }
+    },
+    {
+      "id": "codex-ent-7",
+      "stream_id": "main",
+      "seq": 7,
+      "parent_id": "codex-ent-6",
+      "timestamp": "2026-10-01T14:28:40Z",
+      "kind": "usage_event",
+      "usage_kind": "token_count",
+      "model": {"provider": "openai", "model_id": "gpt-5.4"},
+      "usage": {
+        "input_tokens": 12400,
+        "output_tokens": 920,
+        "reasoning_tokens": 410,
+        "cached_input_tokens": 8000,
+        "cache_read_tokens": 8000,
+        "total_tokens": 13320
+      },
+      "cumulative_usage": {
+        "input_tokens": 24800,
+        "output_tokens": 1840,
+        "reasoning_tokens": 820,
+        "cached_input_tokens": 16000,
+        "total_tokens": 26640
+      },
+      "origin": {
+        "harness": "codex",
+        "native_id": "ord-7",
+        "native_type": "token_usage_record",
+        "native_seq": 7,
+        "raw": {
+          "timestamp": "2026-10-01T14:28:40Z",
+          "ordinal": 7,
+          "type": "token_usage_record",
+          "payload": {
+            "last_token_usage": {"input_tokens": 12400, "cached_input_tokens": 8000, "output_tokens": 920, "reasoning_output_tokens": 410},
+            "total_token_usage": {"input_tokens": 24800, "cached_input_tokens": 16000, "output_tokens": 1840, "reasoning_output_tokens": 820}
+          }
+        }
+      }
+    },
+    {
+      "id": "codex-ent-8",
+      "stream_id": "main",
+      "seq": 8,
+      "parent_id": "codex-ent-7",
+      "timestamp": "2026-10-01T14:28:45Z",
+      "kind": "assistant_message",
+      "model": {"provider": "openai", "model_id": "gpt-5.4", "variant": "high"},
+      "stop_reason": "stop",
+      "content": [
+        {"type": "text", "text": "Updated `src/db.rs` so `PRAGMA busy_timeout = 5000;` runs prior to WAL initialization."},
+        {"type": "provider_opaque", "provider": "openai", "native_type": "compaction_marker", "payload": {"window_id": "win_01"}}
+      ],
+      "annotations": {"codex_ui_mirror": true},
+      "origin": {
+        "harness": "codex",
+        "native_id": "ord-8",
+        "native_type": "event_msg",
+        "native_seq": 8,
+        "raw": {
+          "timestamp": "2026-10-01T14:28:45Z",
+          "ordinal": 8,
+          "type": "event_msg",
+          "payload": {"type": "agent_message", "message": "Updated `src/db.rs` so `PRAGMA busy_timeout = 5000;` runs prior to WAL initialization."}
+        }
+      }
+    },
+    {
+      "id": "codex-sub-1",
+      "stream_id": "subagent-reviewer",
+      "seq": 9,
+      "parent_id": null,
+      "timestamp": "2026-10-01T14:28:42Z",
+      "kind": "inter_agent_message",
+      "from_stream_id": "subagent-reviewer",
+      "to_stream_id": "main",
+      "priority": "normal",
+      "trigger_turn": true,
+      "content": "Verified busy_timeout placement prevents SQLITE_BUSY during concurrent WAL recovery.",
+      "read": true,
+      "origin": {
+        "harness": "codex",
+        "native_id": "iac-1",
+        "native_type": "inter_agent_communication",
+        "native_stream_id": "subagent-reviewer",
+        "native_seq": 0
+      }
+    }
+  ],
+  "harness_state": {
+    "codex": {
+      "rollout_id": "019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70",
+      "compressed_zst": false,
+      "history_mode": "paginated",
+      "account_scoped": false,
+      "originator": "codex_cli_rs",
+      "state_db_thread": {
+        "id": "019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70",
+        "sandbox_policy": "workspace-write",
+        "approval_mode": "on-request",
+        "tokens_used": 13320,
+        "has_user_event": 1,
+        "archived": 0
+      },
+      "thread_history_projection_state": {
+        "thread_id": "019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70",
+        "next_rollout_byte_offset": 4820,
+        "next_rollout_ordinal": 9
+      },
+      "session_index_entries": [
+        {
+          "id": "019b8c7a-4412-7d30-9f1a-8b2c4d5e6f70",
+          "thread_name": "Fix SQLite WAL contention in rollout indexer",
+          "updated_at": "2026-10-01T14:28:45Z"
+        }
+      ]
+    }
+  },
+  "fidelity_report": {
+    "source_harness": "codex",
+    "target_harness": "codex",
+    "lossless": true,
+    "mode": "same_harness",
+    "degradations": []
+  }
+}

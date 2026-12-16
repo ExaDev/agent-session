@@ -1,0 +1,160 @@
+{
+  "$schema": "https://raw.githubusercontent.com/ExaDev/agent-session/main/schema/agent-session-extension.schema.json",
+  "manifest_version": "1.0.0",
+  "spec_version": "1.0.0",
+  "harness_id": "x-cursor",
+  "version": "1.0.0",
+  "display_name": "Cursor Composer",
+  "description": "User-defined Agent Session harness extension for Cursor Composer and Agent sessions backed by state.vscdb.",
+  "homepage": "https://example.com/agent-session/extensions/x-cursor",
+  "storage": {
+    "kind": "sqlite",
+    "discovery_paths": [
+      "~/Library/Application Support/Cursor/User/workspaceStorage/*/state.vscdb",
+      "~/.config/Cursor/User/workspaceStorage/*/state.vscdb",
+      "~/.config/Cursor/User/globalStorage/state.vscdb"
+    ],
+    "file_extensions": [".vscdb"]
+  },
+  "capabilities": {
+    "topology": "linear",
+    "supports_subagents": false,
+    "supports_tunneling": true,
+    "tunnel_mechanism": "cursorDiskKV composerData custom metadata",
+    "supports_append_only_tail": false,
+    "destructive_compaction": false,
+    "supports_checkpoints": true,
+    "supports_reasoning_blocks": true
+  },
+  "schemas": {
+    "composed_session_schema_uri": "https://example.com/agent-session/extensions/x-cursor.agent-session.schema.json",
+    "composed_stream_schema_uri": "https://example.com/agent-session/extensions/x-cursor.agent-session-stream.schema.json",
+    "harness_state": {
+      "$schema": "https://json-schema.org/draft/2020-12/schema",
+      "title": "Cursor Harness Auxiliary State",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace_storage_id", "composer_id", "state_vscdb_path"],
+      "properties": {
+        "workspace_storage_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Cursor workspaceStorage hash identifier."
+        },
+        "composer_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Cursor Composer session UUID."
+        },
+        "state_vscdb_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path to Cursor state.vscdb SQLite ItemTable database."
+        },
+        "global_storage_vscdb_path": {
+          "type": ["string", "null"],
+          "description": "Optional path to globalStorage/state.vscdb."
+        },
+        "is_agent_mode": {
+          "type": "boolean",
+          "description": "Whether Composer ran in Agent mode."
+        },
+        "bubble_headers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["bubble_id", "type"],
+            "properties": {
+              "bubble_id": {"type": "string", "minLength": 1},
+              "type": {"type": "integer", "enum": [1, 2]}
+            }
+          },
+          "description": "Ordered Cursor composerData.fullConversationHeadersOnly index."
+        }
+      }
+    },
+    "custom_entries": {
+      "x-cursor.composer_checkpoint.v1": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Cursor Composer Checkpoint Data",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["checkpoint_id", "bubble_id", "files"],
+        "properties": {
+          "checkpoint_id": {"type": "string", "minLength": 1},
+          "bubble_id": {"type": "string", "minLength": 1},
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["uri", "original_model_version"],
+              "properties": {
+                "uri": {"type": "string", "minLength": 1},
+                "original_model_version": {"type": "integer", "minimum": 0}
+              }
+            }
+          },
+          "git_status_dirty": {"type": "boolean"}
+        }
+      }
+    },
+    "opaque_blocks": {
+      "codebase_context": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Cursor Codebase Context Payload",
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["chunk_count", "selected_files"],
+        "properties": {
+          "chunk_count": {"type": "integer", "minimum": 0},
+          "selected_files": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1}
+          },
+          "reranker": {"type": ["string", "null"]}
+        }
+      }
+    }
+  },
+  "tool_aliases": {
+    "canonical_to_native": {
+      "read_file": "read_file",
+      "edit_file": "edit_file",
+      "shell": "run_terminal_cmd",
+      "grep": "grep_search",
+      "x-cursor:composer_apply": "composer_apply",
+      "x-cursor:codebase_search": "codebase_search"
+    },
+    "native_to_canonical": {
+      "read_file": "read_file",
+      "edit_file": "edit_file",
+      "run_terminal_cmd": "shell",
+      "grep_search": "grep",
+      "composer_apply": "x-cursor:composer_apply",
+      "codebase_search": "x-cursor:codebase_search"
+    }
+  },
+  "degradation_codes": [
+    {
+      "code": "X_CURSOR_COMPOSER_TAB_DROPPED",
+      "description": "Cursor open-tab context pins could not be projected to a foreign harness.",
+      "default_severity": "warning"
+    },
+    {
+      "code": "X_CURSOR_NOTEPAD_OMITTED",
+      "description": "Cursor @Notepad reference flattened or omitted on export.",
+      "default_severity": "lossy"
+    }
+  ],
+  "declarative_mappings": [
+    {
+      "engine": "crossmap",
+      "direction": "bidirectional",
+      "scope": "entry",
+      "spec_uri": "https://example.com/agent-session/extensions/x-cursor-bubbles.crosswalk.json",
+      "notes": "Maps decoded JSON composerData/bubbleId records after native adapter code reads SQLite state.vscdb."
+    }
+  ]
+}

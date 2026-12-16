@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ExaDev/agent-session/main/schema/agent-session-extension.schema.json",
+  "title": "Agent Session Harness Extension Manifest v1.0.0",
+  "description": "Standalone Draft 2020-12 entry-point schema for user-defined harness extension manifests, referencing agent-session.schema.json#/$defs/HarnessExtensionManifest as single source of truth.",
+  "$ref": "agent-session.schema.json#/$defs/HarnessExtensionManifest"
+}

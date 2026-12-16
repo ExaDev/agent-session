@@ -1,0 +1,212 @@
+{
+  "spec_version": "1.0.0",
+  "session": {
+    "id": "as-agy-d1d8a55b-cc27-4dd4-bc62-2f73015960d2",
+    "title": "Build Cloud Run greeting service",
+    "created_at": "2026-10-13T18:30:00Z",
+    "updated_at": "2026-10-13T18:37:00Z",
+    "workspace": {
+      "cwd": "/Users/dev/cloudrun-greet",
+      "roots": ["file:///Users/dev/cloudrun-greet"],
+      "project_id": "proj-cloudrun-greet",
+      "sandboxes": []
+    },
+    "origin": {
+      "harness": "agy",
+      "harness_version": "1.3.6",
+      "schema_version": "sqlite-pb3+brain-jsonl",
+      "surface": "cli",
+      "native_session_id": "d1d8a55b-cc27-4dd4-bc62-2f73015960d2",
+      "native_path": "~/.gemini/antigravity-cli/conversations/d1d8a55b-cc27-4dd4-bc62-2f73015960d2.db"
+    },
+    "active_state": {
+      "active_stream_id": "main",
+      "active_leaf_id": "agy-step-4",
+      "model": {
+        "provider": "google",
+        "model_id": "gemini-4-neon",
+        "display_name": "Gemini 4 Neon"
+      },
+      "status": "CASCADE_RUN_STATUS_IDLE"
+    },
+    "usage_totals": {
+      "input_tokens": 3400,
+      "output_tokens": 620,
+      "cache_read_tokens": 2100,
+      "total_tokens": 4020
+    }
+  },
+  "streams": [
+    {
+      "id": "main",
+      "kind": "main",
+      "depth": 0,
+      "active_leaf_id": "agy-step-4",
+      "model": {"provider": "google", "model_id": "gemini-4-neon", "display_name": "Gemini 4 Neon"}
+    }
+  ],
+  "entries": [
+    {
+      "id": "agy-step-0",
+      "stream_id": "main",
+      "seq": 0,
+      "parent_id": null,
+      "timestamp": "2026-10-13T18:30:00Z",
+      "completed_at": "2026-10-13T18:30:00Z",
+      "kind": "user_message",
+      "source": "human",
+      "delivery": "immediate",
+      "content": [
+        {"type": "text", "text": "Create a server.js greeting endpoint and inspect port settings."}
+      ],
+      "xml_envelope": {
+        "user_request": "Create a server.js greeting endpoint and inspect port settings.",
+        "additional_metadata": "The current local time is: 2026-10-13T11:30:00-07:00."
+      },
+      "origin": {
+        "harness": "agy",
+        "native_id": "0",
+        "native_type": "USER_INPUT",
+        "native_seq": 0,
+        "raw_protobuf_b64": "CA4YAxoGCgR1c2Vy"
+      }
+    },
+    {
+      "id": "agy-step-1",
+      "stream_id": "main",
+      "seq": 1,
+      "parent_id": "agy-step-0",
+      "timestamp": "2026-10-13T18:30:02Z",
+      "completed_at": "2026-10-13T18:30:05Z",
+      "kind": "assistant_message",
+      "message_id": "agy-msg-1",
+      "model": {"provider": "google", "model_id": "gemini-4-neon"},
+      "stop_reason": "tool_calls",
+      "usage": {"input_tokens": 3400, "output_tokens": 620, "cache_read_tokens": 2100},
+      "content": [
+        {"type": "reasoning", "text": "First search for existing PORT references in the workspace.", "raw_thinking": "First search for existing PORT references in the workspace."},
+        {
+          "type": "tool_call",
+          "call_id": "call_agy_grep_1",
+          "name": "grep_search",
+          "canonical_tool": "grep",
+          "arguments": {"Query": "PORT", "SearchPath": "/Users/dev/cloudrun-greet"}
+        }
+      ],
+      "origin": {
+        "harness": "agy",
+        "native_id": "1",
+        "native_type": "PLANNER_RESPONSE",
+        "native_seq": 1,
+        "raw_protobuf_b64": "CA8YAyoGCgRwbGFu"
+      }
+    },
+    {
+      "id": "agy-step-2",
+      "stream_id": "main",
+      "seq": 2,
+      "parent_id": "agy-step-1",
+      "timestamp": "2026-10-13T18:30:06Z",
+      "kind": "permission_event",
+      "action": "run_command",
+      "target": "/Users/dev/cloudrun-greet",
+      "is_directory": true,
+      "allow": true,
+      "scope": "workspace",
+      "rule_source": "interactive_user",
+      "origin": {
+        "harness": "agy",
+        "native_id": "perm-2",
+        "native_type": "TrajectoryPermissions",
+        "native_seq": 2,
+        "raw_protobuf_b64": "CggKBHN0ZXAYAQ=="
+      }
+    },
+    {
+      "id": "agy-step-3",
+      "stream_id": "main",
+      "seq": 3,
+      "parent_id": "agy-step-2",
+      "timestamp": "2026-10-13T18:30:07Z",
+      "completed_at": "2026-10-13T18:30:08Z",
+      "kind": "tool_execution",
+      "call_id": "call_agy_grep_1",
+      "tool_name": "grep_search",
+      "canonical_tool": "grep",
+      "source_assistant_entry_id": "agy-step-1",
+      "status": "completed",
+      "is_error": false,
+      "content": [
+        {"type": "text", "text": "server.js:3: const port = process.env.PORT || 8080; (untruncated from transcript_full.jsonl)"}
+      ],
+      "annotations": {"resolved_from_transcript_full": true},
+      "origin": {
+        "harness": "agy",
+        "native_id": "2",
+        "native_type": "GENERIC",
+        "native_seq": 2,
+        "raw_protobuf_b64": "CIAFGAM="
+      }
+    },
+    {
+      "id": "agy-step-4",
+      "stream_id": "main",
+      "seq": 4,
+      "parent_id": "agy-step-3",
+      "timestamp": "2026-10-13T18:31:00Z",
+      "kind": "plan",
+      "plan_id": "implementation_plan.md",
+      "title": "Cloud Run Greeting Plan",
+      "status": "approved",
+      "format": "markdown",
+      "content": "# Implementation Plan\nExpose GET /greet on process.env.PORT.",
+      "origin": {
+        "harness": "agy",
+        "native_id": "brain-plan-1",
+        "native_type": "brain_artifact"
+      }
+    }
+  ],
+  "artifacts": [
+    {
+      "id": "art-plan-md",
+      "kind": "brain_markdown",
+      "relative_path": "brain/d1d8a55b-cc27-4dd4-bc62-2f73015960d2/implementation_plan.md",
+      "mime_type": "text/markdown",
+      "encoding": "utf-8",
+      "content": "# Implementation Plan\nExpose GET /greet on process.env.PORT.",
+      "metadata": {"artifactType": "ARTIFACT_TYPE_IMPLEMENTATION_PLAN"}
+    }
+  ],
+  "harness_state": {
+    "agy": {
+      "app_data_dir": "antigravity-cli",
+      "surface": "cli",
+      "trajectory_meta": {
+        "trajectory_id": "d1d8a55b-cc27-4dd4-bc62-2f73015960d2",
+        "cascade_id": "d1d8a55b-cc27-4dd4-bc62-2f73015960d2",
+        "trajectory_type": 4,
+        "source": 2
+      },
+      "summary_row": {
+        "conversation_id": "d1d8a55b-cc27-4dd4-bc62-2f73015960d2",
+        "title": "Build Cloud Run greeting service",
+        "step_count": 3,
+        "status": "CASCADE_RUN_STATUS_IDLE"
+      },
+      "raw_summary_protobuf_b64": "CiBCdWlsZCBDbG91ZCBSdW4gZ3JlZXRpbmcgc2VydmljZRADEAE=",
+      "gen_metadata_blobs": [
+        {"idx": 1, "data_b64": "Cg8SDWdlbWluaS00LW5lb24="}
+      ],
+      "annotation_title_pbtxt": "title: \"Build Cloud Run greeting service\"",
+      "has_truncated_mirror": true
+    }
+  },
+  "fidelity_report": {
+    "source_harness": "agy",
+    "target_harness": "agy",
+    "lossless": true,
+    "mode": "same_harness",
+    "degradations": []
+  }
+}

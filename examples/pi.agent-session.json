@@ -1,0 +1,227 @@
+{
+  "spec_version": "1.0.0",
+  "session": {
+    "id": "as-pi-7f12e9a0-3b41-4c2d-9e8a-001122334455",
+    "title": "Refactor auth module",
+    "created_at": "2026-12-03T14:00:00.000Z",
+    "updated_at": "2026-12-03T14:35:00.000Z",
+    "workspace": {
+      "cwd": "/path/to/project",
+      "roots": ["/path/to/project"]
+    },
+    "origin": {
+      "harness": "pi",
+      "harness_version": "0.9.1",
+      "schema_version": "3",
+      "surface": "tui",
+      "native_session_id": "7f12e9a0-3b41-4c2d-9e8a-001122334455",
+      "native_path": "~/.pi/agent/sessions/--path-to-project--/2026-12-03T14-00-00.000Z_7f12e9a0-3b41-4c2d-9e8a-001122334455.jsonl",
+      "parent_session_ref": "/path/to/original/session.jsonl"
+    },
+    "active_state": {
+      "active_stream_id": "main",
+      "active_leaf_id": "k1l2m3n4",
+      "model": {"provider": "openai", "model_id": "gpt-4o"},
+      "thinking_level": "high",
+      "status": "idle"
+    },
+    "usage_totals": {
+      "input_tokens": 1200,
+      "output_tokens": 350,
+      "cache_read_tokens": 50000,
+      "total_tokens": 51550,
+      "cost_usd": 0.025,
+      "cost_breakdown": {
+        "input_usd": 0.005,
+        "output_usd": 0.005,
+        "cache_read_usd": 0.015,
+        "total_usd": 0.025
+      }
+    }
+  },
+  "streams": [
+    {
+      "id": "main",
+      "kind": "main",
+      "depth": 0,
+      "active_leaf_id": "k1l2m3n4",
+      "model": {"provider": "openai", "model_id": "gpt-4o"}
+    }
+  ],
+  "entries": [
+    {
+      "id": "a0b1c2d3",
+      "stream_id": "main",
+      "seq": 0,
+      "parent_id": null,
+      "timestamp": "2026-12-03T14:00:00.000Z",
+      "kind": "system_context",
+      "mode": "full",
+      "sections": {
+        "preamble": "You are an expert coding assistant...",
+        "tools": "<tools>\n- read: ...\n</tools>",
+        "cwd": "/path/to/project"
+      },
+      "tools_added": [
+        {"name": "read", "description": "Read a file", "parameters": {"type": "object"}}
+      ],
+      "origin": {"harness": "pi", "native_id": "a0b1c2d3", "native_type": "message:system"}
+    },
+    {
+      "id": "a1b2c3d4",
+      "stream_id": "main",
+      "seq": 1,
+      "parent_id": "a0b1c2d3",
+      "timestamp": "2026-12-03T14:00:01.000Z",
+      "kind": "user_message",
+      "source": "human",
+      "delivery": "immediate",
+      "content": [{"type": "text", "text": "Explore JWT session validation"}],
+      "origin": {"harness": "pi", "native_id": "a1b2c3d4", "native_type": "message:user"}
+    },
+    {
+      "id": "b2c3d4e5",
+      "stream_id": "main",
+      "seq": 2,
+      "parent_id": "a1b2c3d4",
+      "timestamp": "2026-12-03T14:00:02.000Z",
+      "kind": "assistant_message",
+      "model": {"provider": "anthropic", "model_id": "claude-sonnet-4-5"},
+      "thinking_level": "medium",
+      "stop_reason": "stop",
+      "content": [{"type": "text", "text": "Approach A: validate RSA signatures synchronously."}],
+      "origin": {"harness": "pi", "native_id": "b2c3d4e5", "native_type": "message:assistant"}
+    },
+    {
+      "id": "d4e5f6g7",
+      "stream_id": "main",
+      "seq": 3,
+      "parent_id": "b2c3d4e5",
+      "timestamp": "2026-12-03T14:05:00.000Z",
+      "kind": "model_change",
+      "model": {"provider": "openai", "model_id": "gpt-4o"},
+      "previous_model": {"provider": "anthropic", "model_id": "claude-sonnet-4-5"},
+      "thinking_level": "high",
+      "origin": {"harness": "pi", "native_id": "d4e5f6g7", "native_type": "model_change"}
+    },
+    {
+      "id": "d4e5f6g8",
+      "stream_id": "main",
+      "seq": 4,
+      "parent_id": "d4e5f6g7",
+      "timestamp": "2026-12-03T14:05:30.000Z",
+      "kind": "system_context",
+      "mode": "delta",
+      "sections": {
+        "skills": "<skills>...</skills>",
+        "cwd": null
+      },
+      "tools_removed": ["write"],
+      "origin": {"harness": "pi", "native_id": "d4e5f6g8", "native_type": "message:system"}
+    },
+    {
+      "id": "e5f6g7h8",
+      "stream_id": "main",
+      "seq": 5,
+      "parent_id": "d4e5f6g8",
+      "timestamp": "2026-12-03T14:08:00.000Z",
+      "kind": "usage_event",
+      "usage_kind": "cache_warm",
+      "model": {"provider": "anthropic", "model_id": "claude-sonnet-4-5"},
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "cache_read_tokens": 50000,
+        "total_tokens": 50000,
+        "cost_usd": 0.015,
+        "cost_breakdown": {"cache_read_usd": 0.015, "total_usd": 0.015}
+      },
+      "origin": {"harness": "pi", "native_id": "e5f6g7h8", "native_type": "usage"}
+    },
+    {
+      "id": "f6g7h8i9",
+      "stream_id": "main",
+      "seq": 6,
+      "parent_id": "e5f6g7h8",
+      "timestamp": "2026-12-03T14:10:00.000Z",
+      "kind": "compaction",
+      "trigger": "manual",
+      "summary": "Explored JWT validation options.",
+      "first_kept_entry_id": "b2c3d4e5",
+      "pre_tokens": 50000,
+      "details": {"readFiles": ["src/auth.ts"], "modifiedFiles": []},
+      "origin": {"harness": "pi", "native_id": "f6g7h8i9", "native_type": "compaction"}
+    },
+    {
+      "id": "g6h7i8j9",
+      "stream_id": "main",
+      "seq": 7,
+      "parent_id": "f6g7h8i9",
+      "timestamp": "2026-12-03T14:11:00.000Z",
+      "kind": "context_edit",
+      "target_entry_id": "b2c3d4e5",
+      "operation": "omit",
+      "replacement_content": null,
+      "origin": {"harness": "pi", "native_id": "g6h7i8j9", "native_type": "context_edit"}
+    },
+    {
+      "id": "g7h8i9j0",
+      "stream_id": "main",
+      "seq": 8,
+      "parent_id": "a1b2c3d4",
+      "timestamp": "2026-12-03T14:15:00.000Z",
+      "kind": "branch_summary",
+      "from_entry_id": "g6h7i8j9",
+      "summary": "Abandoned synchronous RSA branch in favor of JWKS cache.",
+      "origin": {"harness": "pi", "native_id": "g7h8i9j0", "native_type": "branch_summary"}
+    },
+    {
+      "id": "h8i9j0k1",
+      "stream_id": "main",
+      "seq": 9,
+      "parent_id": "g7h8i9j0",
+      "timestamp": "2026-12-03T14:20:00.000Z",
+      "kind": "custom",
+      "custom_type": "pi.virtual-model-state",
+      "participates_in_context": false,
+      "display": false,
+      "data": {"provider": "openai", "modelId": "gpt-4o", "state": {"route": "primary"}},
+      "origin": {"harness": "pi", "native_id": "h8i9j0k1", "native_type": "custom"}
+    },
+    {
+      "id": "j0k1l2m3",
+      "stream_id": "main",
+      "seq": 10,
+      "parent_id": "h8i9j0k1",
+      "timestamp": "2026-12-03T14:30:00.000Z",
+      "kind": "annotation",
+      "target_entry_id": "a1b2c3d4",
+      "label": "checkpoint-1",
+      "origin": {"harness": "pi", "native_id": "j0k1l2m3", "native_type": "label"}
+    },
+    {
+      "id": "k1l2m3n4",
+      "stream_id": "main",
+      "seq": 11,
+      "parent_id": "j0k1l2m3",
+      "timestamp": "2026-12-03T14:35:00.000Z",
+      "kind": "annotation",
+      "title": "Refactor auth module",
+      "origin": {"harness": "pi", "native_id": "k1l2m3n4", "native_type": "session_info"}
+    }
+  ],
+  "harness_state": {
+    "pi": {
+      "header_version": 3,
+      "parent_session": "/path/to/original/session.jsonl",
+      "root_entry_ids": ["a0b1c2d3"]
+    }
+  },
+  "fidelity_report": {
+    "source_harness": "pi",
+    "target_harness": "pi",
+    "lossless": true,
+    "mode": "same_harness",
+    "degradations": []
+  }
+}

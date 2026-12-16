@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/agent-session/extensions/x-cursor.agent-session-stream.schema.json",
+  "title": "Agent Session Stream Schema + x-cursor Extension v1.0.0",
+  "description": "Composed Draft 2020-12 stream frame schema composing core agent-session-stream.schema.json with strict validation for x-cursor frames.",
+  "$ref": "https://raw.githubusercontent.com/ExaDev/agent-session/main/schema/agent-session-stream.schema.json",
+  "$defs": {
+    "ExtHarnessName": {
+      "$dynamicAnchor": "extHarnessName",
+      "const": "x-cursor"
+    },
+    "ExtCanonicalToolName": {
+      "$dynamicAnchor": "extCanonicalToolName",
+      "enum": ["x-cursor:composer_apply", "x-cursor:codebase_search"]
+    },
+    "ExtDegradationCode": {
+      "$dynamicAnchor": "extDegradationCode",
+      "enum": ["X_CURSOR_COMPOSER_TAB_DROPPED", "X_CURSOR_NOTEPAD_OMITTED"]
+    },
+    "ExtHarnessStateMap": {
+      "$dynamicAnchor": "extHarnessStateMap",
+      "properties": {
+        "x-cursor": {
+          "$ref": "https://example.com/agent-session/extensions/x-cursor.agent-session.schema.json#/$defs/CursorHarnessState"
+        }
+      }
+    },
+    "ExtCustomEntry": {
+      "$dynamicAnchor": "extCustomEntry",
+      "if": {
+        "properties": {
+          "custom_type": {"const": "x-cursor.composer_checkpoint.v1"}
+        },
+        "required": ["custom_type"]
+      },
+      "then": {
+        "required": ["data"],
+        "properties": {
+          "data": {
+            "$ref": "https://example.com/agent-session/extensions/x-cursor.agent-session.schema.json#/$defs/CursorCheckpointData"
+          }
+        }
+      }
+    },
+    "ExtOpaqueBlock": {
+      "$dynamicAnchor": "extOpaqueBlock",
+      "if": {
+        "properties": {
+          "provider": {"const": "x-cursor"},
+          "native_type": {"const": "codebase_context"}
+        },
+        "required": ["provider", "native_type"]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://example.com/agent-session/extensions/x-cursor.agent-session.schema.json#/$defs/CursorCodebaseContextPayload"
+          }
+        }
+      }
+    },
+    "ExtStreamHarnessState": {
+      "$dynamicAnchor": "extStreamHarnessState",
+      "if": {
+        "properties": {"harness": {"const": "x-cursor"}},
+        "required": ["harness"]
+      },
+      "then": {
+        "properties": {
+          "state": {
+            "$ref": "https://example.com/agent-session/extensions/x-cursor.agent-session.schema.json#/$defs/CursorHarnessState"
+          }
+        }
+      }
+    }
+  }
+}

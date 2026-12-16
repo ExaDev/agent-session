@@ -1,0 +1,191 @@
+{
+  "spec_version": "1.0.0",
+  "session": {
+    "id": "as-kilo-ses_01K9MNPQRS",
+    "title": "Migrate billing worker to idempotent retries",
+    "slug": "migrate-billing-worker",
+    "created_at": "2026-12-12T11:00:00Z",
+    "updated_at": "2026-12-12T11:09:20Z",
+    "workspace": {
+      "cwd": "/Users/dev/repos/billing-service",
+      "roots": ["/Users/dev/repos/billing-service"],
+      "project_id": "proj_billing_01",
+      "git": {"branch": "main", "worktree_type": "main"},
+      "sandboxes": ["/Users/dev/repos/billing-service-wt-1"]
+    },
+    "origin": {
+      "harness": "kilo",
+      "harness_version": "5.12.0",
+      "schema_version": "kilo-sqlite-v1+v2",
+      "surface": "vscode",
+      "native_session_id": "ses_01K9MNPQRS",
+      "native_path": "~/.local/share/kilo/kilo.db"
+    },
+    "active_state": {
+      "active_stream_id": "main",
+      "active_leaf_id": "kilo-ent-5",
+      "model": {"provider": "kilo", "model_id": "anthropic/claude-sonnet-4-5", "variant": "auto-efficient"},
+      "agent_name": "code",
+      "interaction_mode": "code",
+      "status": "idle",
+      "revert_state": {
+        "messageID": "msg_01K9003",
+        "workspace": "restored"
+      }
+    },
+    "usage_totals": {
+      "input_tokens": 5100,
+      "output_tokens": 740,
+      "reasoning_tokens": 210,
+      "cache_read_tokens": 3200,
+      "cache_write_tokens": 600,
+      "total_tokens": 9850,
+      "cost_usd": 0.0412
+    }
+  },
+  "streams": [
+    {
+      "id": "main",
+      "kind": "main",
+      "depth": 0,
+      "name": "Code Agent",
+      "role": "code",
+      "active_leaf_id": "kilo-ent-5",
+      "model": {"provider": "kilo", "model_id": "anthropic/claude-sonnet-4-5", "variant": "auto-efficient"}
+    }
+  ],
+  "entries": [
+    {
+      "id": "kilo-ent-0",
+      "stream_id": "main",
+      "seq": 0,
+      "parent_id": null,
+      "timestamp": "2026-12-12T11:00:00Z",
+      "kind": "system_context",
+      "mode": "epoch_baseline",
+      "content": "You are Kilo Code running in Code mode.",
+      "epoch_seq": 0,
+      "origin": {"harness": "kilo", "native_id": "msg_sys_0", "native_type": "system", "native_seq": 0}
+    },
+    {
+      "id": "kilo-ent-1",
+      "stream_id": "main",
+      "seq": 1,
+      "parent_id": "kilo-ent-0",
+      "timestamp": "2026-12-12T11:00:05Z",
+      "kind": "user_message",
+      "source": "human",
+      "delivery": "immediate",
+      "content": [
+        {"type": "text", "text": "Add idempotency key checks to"},
+        {"type": "file_ref", "path": "src/worker/charge.ts"}
+      ],
+      "origin": {"harness": "kilo", "native_id": "msg_01K9001", "native_type": "user", "native_seq": 1}
+    },
+    {
+      "id": "kilo-ent-2",
+      "stream_id": "main",
+      "seq": 2,
+      "parent_id": "kilo-ent-1",
+      "timestamp": "2026-12-12T11:02:00Z",
+      "kind": "plan",
+      "plan_id": "todo-list",
+      "format": "todos",
+      "items": [
+        {"position": 0, "content": "Add idempotency_key unique index", "status": "completed", "priority": "high"},
+        {"position": 1, "content": "Run vitest retry suite", "status": "in_progress", "priority": "medium"}
+      ],
+      "origin": {"harness": "kilo", "native_id": "todo-0", "native_type": "todo"}
+    },
+    {
+      "id": "kilo-ent-3",
+      "stream_id": "main",
+      "seq": 3,
+      "parent_id": "kilo-ent-2",
+      "timestamp": "2026-12-12T11:04:00Z",
+      "kind": "user_message",
+      "source": "steered",
+      "delivery": "steer",
+      "content": [{"type": "text", "text": "Make sure duplicate webhooks return 200 instead of 409."}],
+      "origin": {"harness": "kilo", "native_id": "msg_01K9002", "native_type": "user", "native_seq": 2}
+    },
+    {
+      "id": "kilo-ent-4",
+      "stream_id": "main",
+      "seq": 4,
+      "parent_id": "kilo-ent-3",
+      "timestamp": "2026-12-12T11:06:10Z",
+      "completed_at": "2026-12-12T11:06:25Z",
+      "kind": "assistant_message",
+      "model": {"provider": "kilo", "model_id": "anthropic/claude-sonnet-4-5", "variant": "auto-efficient"},
+      "stop_reason": "stop",
+      "usage": {
+        "input_tokens": 5100,
+        "output_tokens": 740,
+        "reasoning_tokens": 210,
+        "cache_read_tokens": 3200,
+        "cache_write_tokens": 600,
+        "cost_usd": 0.0412
+      },
+      "snapshot_ref": {"start": "git_tree_111", "end": "git_tree_222", "files": ["src/worker/charge.ts"]},
+      "content": [
+        {"type": "reasoning", "text": "Handled idempotent 200 response for duplicate webhook keys."},
+        {
+          "type": "tool_call",
+          "call_id": "kilo_call_edit_1",
+          "name": "edit",
+          "canonical_tool": "edit_file",
+          "arguments": {"filePath": "src/worker/charge.ts"}
+        },
+        {
+          "type": "tool_result",
+          "call_id": "kilo_call_edit_1",
+          "tool_name": "edit",
+          "status": "completed",
+          "is_error": false,
+          "content": "Applied edit to src/worker/charge.ts",
+          "structured_output": {"files_changed": ["src/worker/charge.ts"]}
+        },
+        {"type": "text", "text": "Updated `src/worker/charge.ts` so duplicate idempotency keys return HTTP 200."}
+      ],
+      "origin": {"harness": "kilo", "native_id": "msg_01K9003", "native_type": "assistant", "native_seq": 3}
+    },
+    {
+      "id": "kilo-ent-5",
+      "stream_id": "main",
+      "seq": 5,
+      "parent_id": "kilo-ent-4",
+      "timestamp": "2026-12-12T11:09:20Z",
+      "kind": "checkpoint",
+      "checkpoint_id": "git_tree_222",
+      "checkpoint_kind": "git_snapshot",
+      "ref": "git_tree_222",
+      "workspace_restore_status": "restored",
+      "files": [{"path": "src/worker/charge.ts", "status": "modified", "additions": 14, "deletions": 3}],
+      "origin": {"harness": "kilo", "native_id": "snap_222", "native_type": "snapshot"}
+    }
+  ],
+  "harness_state": {
+    "kilo": {
+      "db_channel": "kilo.db",
+      "project_record": {"id": "proj_billing_01", "worktree": "/Users/dev/repos/billing-service", "vcs": "git"},
+      "v1_raw_messages": [
+        {"id": "msg_01K9001", "session_id": "ses_01K9MNPQRS", "data": {"role": "user"}},
+        {"id": "msg_01K9003", "session_id": "ses_01K9MNPQRS", "data": {"role": "assistant", "cost": 0.0412}}
+      ],
+      "v1_raw_parts": [
+        {"id": "prt_01", "message_id": "msg_01K9003", "data": {"type": "step-finish"}}
+      ],
+      "v2_context_epoch": {"session_id": "ses_01K9MNPQRS", "baseline": "Code mode prompt", "baseline_seq": 0},
+      "pending_inputs": [],
+      "event_sequence": {"aggregate_id": "ses_01K9MNPQRS", "seq": 12}
+    }
+  },
+  "fidelity_report": {
+    "source_harness": "kilo",
+    "target_harness": "kilo",
+    "lossless": true,
+    "mode": "same_harness",
+    "degradations": []
+  }
+}

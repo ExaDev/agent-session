@@ -1,0 +1,188 @@
+{
+  "$schema": "https://example.com/agent-session/extensions/x-cursor.agent-session.schema.json",
+  "spec_version": "1.0.0",
+  "extensions": {
+    "x-cursor": {
+      "version": "1.0.0",
+      "schema": "https://example.com/agent-session/extensions/x-cursor.agent-session.schema.json",
+      "manifest": "./x-cursor.agent-session-ext.json",
+      "required": false,
+      "description": "Cursor Composer state.vscdb SQLite extension"
+    }
+  },
+  "session": {
+    "id": "as-cursor-91a8b7c6-1234-4abc-8def-112233445566",
+    "title": "Add rate limiter middleware via Cursor Composer",
+    "created_at": "2026-12-16T10:30:00Z",
+    "updated_at": "2026-12-16T10:35:00Z",
+    "workspace": {
+      "cwd": "/workspace/api-gateway",
+      "roots": ["/workspace/api-gateway"],
+      "git": {
+        "branch": "feat/rate-limiter",
+        "worktree_type": "main"
+      }
+    },
+    "origin": {
+      "harness": "x-cursor",
+      "harness_version": "0.52.1",
+      "surface": "ide",
+      "native_session_id": "comp-44556677-8899-4aaa-bbbb-cccccccccccc",
+      "native_path": "~/.config/Cursor/User/workspaceStorage/a1b2c3d4e5f6/state.vscdb"
+    },
+    "active_state": {
+      "active_stream_id": "main",
+      "active_leaf_id": "cur-ent-2",
+      "model": {
+        "provider": "anthropic",
+        "model_id": "claude-sonnet-4-5"
+      },
+      "interaction_mode": "agent",
+      "status": "idle"
+    },
+    "sync_cursors": {
+      "x-cursor": {
+        "native_session_id": "comp-44556677-8899-4aaa-bbbb-cccccccccccc",
+        "native_path": "~/.config/Cursor/User/workspaceStorage/a1b2c3d4e5f6/state.vscdb",
+        "last_canonical_entry_id": "cur-ent-2",
+        "native_seq": 2,
+        "last_synced_at": "2026-12-16T10:35:00Z"
+      }
+    }
+  },
+  "streams": [
+    {
+      "id": "main",
+      "kind": "main",
+      "depth": 0,
+      "active_leaf_id": "cur-ent-2",
+      "model": {
+        "provider": "anthropic",
+        "model_id": "claude-sonnet-4-5"
+      }
+    }
+  ],
+  "entries": [
+    {
+      "id": "cur-ent-0",
+      "stream_id": "main",
+      "seq": 0,
+      "parent_id": null,
+      "timestamp": "2026-12-16T10:30:00Z",
+      "kind": "user_message",
+      "source": "human",
+      "delivery": "immediate",
+      "content": [
+        {
+          "type": "text",
+          "text": "Add token-bucket rate limiting middleware to src/middleware/rateLimit.ts."
+        }
+      ],
+      "origin": {
+        "harness": "x-cursor",
+        "native_id": "bubble-u1",
+        "native_type": "bubble_user",
+        "native_seq": 0
+      }
+    },
+    {
+      "id": "cur-ent-1",
+      "stream_id": "main",
+      "seq": 1,
+      "parent_id": "cur-ent-0",
+      "timestamp": "2026-12-16T10:32:00Z",
+      "kind": "assistant_message",
+      "model": {
+        "provider": "anthropic",
+        "model_id": "claude-sonnet-4-5"
+      },
+      "stop_reason": "tool_use",
+      "content": [
+        {
+          "type": "provider_opaque",
+          "provider": "x-cursor",
+          "native_type": "codebase_context",
+          "payload": {
+            "chunk_count": 6,
+            "selected_files": [
+              "src/middleware/index.ts",
+              "src/config/limits.ts"
+            ],
+            "reranker": "cursor-semantic-v2"
+          }
+        },
+        {
+          "type": "tool_call",
+          "call_id": "cur_tc_1",
+          "name": "composer_apply",
+          "canonical_tool": "x-cursor:composer_apply",
+          "arguments": {
+            "target_file": "src/middleware/rateLimit.ts",
+            "instruction": "Implement sliding/token-bucket limiter"
+          }
+        }
+      ],
+      "origin": {
+        "harness": "x-cursor",
+        "native_id": "bubble-a1",
+        "native_type": "bubble_assistant",
+        "native_seq": 1
+      }
+    },
+    {
+      "id": "cur-ent-2",
+      "stream_id": "main",
+      "seq": 2,
+      "parent_id": "cur-ent-1",
+      "timestamp": "2026-12-16T10:34:00Z",
+      "kind": "custom",
+      "custom_type": "x-cursor.composer_checkpoint.v1",
+      "participates_in_context": false,
+      "display": false,
+      "data": {
+        "checkpoint_id": "chk-01",
+        "bubble_id": "bubble-a1",
+        "files": [
+          {
+            "uri": "file:///workspace/api-gateway/src/middleware/rateLimit.ts",
+            "original_model_version": 3
+          }
+        ],
+        "git_status_dirty": true
+      },
+      "origin": {
+        "harness": "x-cursor",
+        "native_id": "chk-01",
+        "native_type": "composer_checkpoint",
+        "native_seq": 2
+      }
+    }
+  ],
+  "harness_state": {
+    "x-cursor": {
+      "workspace_storage_id": "a1b2c3d4e5f6",
+      "composer_id": "comp-44556677-8899-4aaa-bbbb-cccccccccccc",
+      "state_vscdb_path": "~/.config/Cursor/User/workspaceStorage/a1b2c3d4e5f6/state.vscdb",
+      "global_storage_vscdb_path": "~/.config/Cursor/User/globalStorage/state.vscdb",
+      "is_agent_mode": true,
+      "bubble_headers": [
+        {"bubble_id": "bubble-u1", "type": 1},
+        {"bubble_id": "bubble-a1", "type": 2}
+      ]
+    }
+  },
+  "fidelity_report": {
+    "source_harness": "x-cursor",
+    "target_harness": "pi",
+    "lossless": false,
+    "mode": "semantic_lowered",
+    "degradations": [
+      {
+        "code": "X_CURSOR_COMPOSER_TAB_DROPPED",
+        "entry_id": "cur-ent-1",
+        "stream_id": "main",
+        "message": "Cursor open editor tab pins are not supported in Pi target sessions."
+      }
+    ]
+  }
+}

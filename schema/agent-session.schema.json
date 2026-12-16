@@ -1,0 +1,4302 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/ExaDev/agent-session/main/schema/agent-session.schema.json",
+  "title": "Agent Session Format v1.0.0",
+  "description": "Canonical JSON Schema Draft 2020-12 intermediate representation for lossless round-trip conversion and single-mode delta synchronization across Codex, Claude Code, AGY, Pi, T3 Code, Strix, Kilo, and user-defined extensions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "spec_version",
+    "session",
+    "streams",
+    "entries"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "format": "uri-reference",
+      "minLength": 1,
+      "description": "Optional JSON Schema URI (core agent-session.schema.json or a user-composed extension schema) used by validators and IDEs."
+    },
+    "spec_version": {
+      "const": "1.0.0",
+      "description": "Semantic version of the Agent Session specification."
+    },
+    "extensions": {
+      "$ref": "#/$defs/ExtensionDeclarationMap"
+    },
+    "session": {
+      "$ref": "#/$defs/SessionMetadata"
+    },
+    "streams": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/ExecutionStream"
+      },
+      "description": "Ordered list of execution streams (at least one main stream)."
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/SessionEntry"
+      },
+      "description": "Ordered canonical session timeline entries across all streams."
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ExternalArtifact"
+      },
+      "description": "External sidecar artifacts preserved alongside the conversation timeline."
+    },
+    "harness_state": {
+      "$ref": "#/$defs/HarnessStateMap"
+    },
+    "fidelity_report": {
+      "$ref": "#/$defs/FidelityReport"
+    }
+  },
+  "$defs": {
+    "ExtensionHarnessName": {
+      "title": "Extension Harness Name",
+      "description": "Namespaced user extension harness ID ('x-<slug>' or reverse-DNS '<domain>:<slug>').",
+      "type": "string",
+      "pattern": "^(?:x-[a-z0-9]+(?:-[a-z0-9]+)*|[a-z][a-z0-9-]*(?:\\.[a-z0-9-]+)+:[a-z0-9]+(?:-[a-z0-9]+)*)$"
+    },
+    "ExtHarnessName": {
+      "$dynamicAnchor": "extHarnessName",
+      "description": "Dynamic extension hook for custom HarnessName values.",
+      "type": "string",
+      "pattern": "^(?:x-[a-z0-9]+(?:-[a-z0-9]+)*|[a-z][a-z0-9-]*(?:\\.[a-z0-9-]+)+:[a-z0-9]+(?:-[a-z0-9]+)*)$"
+    },
+    "HarnessName": {
+      "title": "Harness Name",
+      "description": "Identifier of the originating or target AI agent harness (built-in slug or namespaced extension harness ID).",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "codex",
+            "claude-code",
+            "agy",
+            "pi",
+            "t3code",
+            "strix",
+            "kilo",
+            "custom"
+          ]
+        },
+        {
+          "$dynamicRef": "#extHarnessName"
+        }
+      ]
+    },
+    "ExtCanonicalToolName": {
+      "$dynamicAnchor": "extCanonicalToolName",
+      "description": "Dynamic extension hook for namespaced extension tool categories.",
+      "type": "string",
+      "pattern": "^(?:x-[a-z0-9]+(?:-[a-z0-9]+)*|[a-z][a-z0-9-]*(?:\\.[a-z0-9-]+)+:[a-z0-9]+(?:-[a-z0-9]+)*):[a-z0-9]+(?:_[a-z0-9]+)*$"
+    },
+    "CanonicalToolName": {
+      "title": "Canonical Tool Name",
+      "description": "Normalized primitive tool category across all 7 harnesses or a namespaced extension tool identifier.",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "read_file",
+            "write_file",
+            "edit_file",
+            "delete_file",
+            "shell",
+            "grep",
+            "glob",
+            "list_dir",
+            "web_search",
+            "web_fetch",
+            "spawn_agent",
+            "ask_user",
+            "mcp",
+            "custom"
+          ]
+        },
+        {
+          "$dynamicRef": "#extCanonicalToolName"
+        }
+      ]
+    },
+    "ExtDegradationCode": {
+      "$dynamicAnchor": "extDegradationCode",
+      "description": "Dynamic extension hook for extension-defined degradation codes ('X_*').",
+      "type": "string",
+      "pattern": "^X_[A-Z0-9]+(?:_[A-Z0-9]+)*$"
+    },
+    "DegradationCode": {
+      "title": "Degradation Code",
+      "description": "Machine-readable code describing why a cross-harness projection could not preserve an exact structural detail.",
+      "anyOf": [
+        {
+          "type": "string",
+          "enum": [
+            "STRIPPED_CRYPTO_REASONING",
+            "FOLDED_FOREIGN_TOOL",
+            "FLATTENED_INACTIVE_BRANCH",
+            "DROPPED_CONTEXT_EDIT",
+            "TRUNCATED_DESTRUCTIVE_COMPACTION",
+            "OMITTED_SIDECAR_ARTIFACT",
+            "DOWNGRADED_PERMISSION_GRANT",
+            "APPROXIMATED_COMPACTION_BOUNDARY",
+            "LOST_TOOL_CALL_ID_LINK",
+            "UNMAPPED_CUSTOM_ENTRY",
+            "PROTOBUF_BEST_EFFORT_DECODE",
+            "OTHER"
+          ]
+        },
+        {
+          "$dynamicRef": "#extDegradationCode"
+        }
+      ]
+    },
+    "ModelRef": {
+      "title": "Model Reference",
+      "description": "Normalized provider/model identifier across Codex (model_provider + turn_context), Claude Code (message.model), AGY (gen_metadata response_model / model_display_name), Pi (provider/modelId), T3 Code, Strix (STRIX_LLM), and Kilo (providerID + modelID + variant).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_id"
+      ],
+      "properties": {
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Provider slug (e.g. 'anthropic', 'openai', 'google', 'kilo', 'openrouter')."
+        },
+        "model_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Model identifier string."
+        },
+        "variant": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional provider/model variant or reasoning preset (e.g. Kilo AssistantMessageData.variant)."
+        },
+        "display_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Human-friendly display name (e.g. AGY ChatModelMetadata.model_display_name)."
+        }
+      }
+    },
+    "CostBreakdown": {
+      "title": "Cost Breakdown",
+      "description": "Per-category USD cost accounting (matches Pi Usage.cost and Kilo token cost breakdown).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input_usd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Non-cached input token cost in USD."
+        },
+        "output_usd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Output token cost in USD."
+        },
+        "reasoning_usd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Reasoning/thinking token cost in USD."
+        },
+        "cache_read_usd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Prompt cache read cost in USD."
+        },
+        "cache_write_usd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Prompt cache creation/write cost in USD."
+        },
+        "total_usd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Total USD cost for the turn or session."
+        }
+      }
+    },
+    "TokenUsage": {
+      "title": "Token Usage",
+      "description": "Deduplicated per-turn or aggregated token and cost metrics. When importing Claude Code, usage MUST be deduplicated by message.id (last fragment in line order). When importing Codex, per-turn counts come from last_token_usage (not cumulative total_token_usage).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Prompt/input tokens."
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Generated completion tokens."
+        },
+        "reasoning_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Thinking/reasoning tokens (Codex/Kilo/Pi)."
+        },
+        "cache_read_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Prompt cache hit tokens (Claude cache_read_input_tokens, AGY cache_read_tokens, Pi cacheRead, Kilo cache.read)."
+        },
+        "cache_write_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Prompt cache write tokens (Claude cache_creation_input_tokens, Pi cacheWrite, Kilo cache.write)."
+        },
+        "cached_input_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "OpenAI/Codex cached subset of input_tokens."
+        },
+        "total_tokens": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Total tokens reported for the event/session."
+        },
+        "cost_usd": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Total cost in USD."
+        },
+        "cost_breakdown": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CostBreakdown"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Detailed per-category USD cost breakdown."
+        }
+      }
+    },
+    "GitInfo": {
+      "title": "Git Repository Metadata",
+      "description": "VCS state captured at session start or turn boundary (Codex state_5.sqlite git_* columns, Claude gitBranch, Kilo project/worktree, T3 Code worktree).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Active git branch name."
+        },
+        "sha": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "HEAD commit SHA."
+        },
+        "origin_url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Sanitized git remote origin URL."
+        },
+        "worktree_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Worktree classification (e.g. 'main', 'root', 'git_worktree')."
+        }
+      }
+    },
+    "WorkspaceInfo": {
+      "title": "Workspace Information",
+      "description": "Project directory, multi-root paths, VCS state, and sandbox roots.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cwd"
+      ],
+      "properties": {
+        "cwd": {
+          "type": "string",
+          "description": "Primary working directory path (empty string only when unknown, e.g., standalone AGY transcript without summaries/history)."
+        },
+        "roots": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Additional workspace root paths (Codex runtime_workspace_roots, AGY workspace_uris, Kilo project_directory)."
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Harness project identifier (Kilo project.id, T3 Code project_id, AGY project_id)."
+        },
+        "git": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/GitInfo"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Git repository metadata."
+        },
+        "sandboxes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Configured sandbox directories or worktree paths (Kilo ProjectTable.sandboxes)."
+        }
+      }
+    },
+    "SessionOrigin": {
+      "title": "Session Origin",
+      "description": "Provenance of the canonical session: which harness created it, surface, native identifiers, and raw header metadata.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "harness"
+      ],
+      "properties": {
+        "harness": {
+          "$ref": "#/$defs/HarnessName"
+        },
+        "harness_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "CLI/app version string (e.g. Codex cli_version, Claude version, AGY app version)."
+        },
+        "schema_version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Native session format version (e.g. Pi '3', Kilo 'v2', T3 Code 'v2')."
+        },
+        "surface": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Runtime surface (e.g. 'cli', 'desktop', 'vscode', 'jetbrains', 'ide', 'acp', 'cloud')."
+        },
+        "native_session_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Session/thread/conversation/run ID in the originating harness."
+        },
+        "native_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Original file or SQLite DB path on disk."
+        },
+        "parent_session_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Parent session reference (Pi SessionHeader.parentSession, Claude continuation parent sessionId)."
+        },
+        "raw_metadata": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Verbatim unnormalized header/session metadata from the originating harness."
+        }
+      }
+    },
+    "ActiveState": {
+      "title": "Active Session State",
+      "description": "Current head/cursor pointers, active model/agent/mode settings, and revert state.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "active_stream_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ID of the currently active ExecutionStream."
+        },
+        "active_leaf_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Entry ID of the current active leaf in tree/DAG harnesses (Pi leaf, Claude tip)."
+        },
+        "model": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ModelRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Currently selected model."
+        },
+        "agent_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Active agent/mode name (e.g. Kilo 'code'/'plan'/'debug', T3 Code agent)."
+        },
+        "thinking_level": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Active reasoning effort/thinking level (e.g. 'none', 'low', 'medium', 'high', 'xhigh')."
+        },
+        "interaction_mode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Interaction mode (T3 Code interaction_mode, Kilo mode)."
+        },
+        "runtime_mode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Execution/approval runtime mode (T3 Code runtime_mode, Codex approval_mode/sandbox_policy, Claude permission-mode)."
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Session lifecycle status (e.g. 'idle', 'running', 'completed', 'archived')."
+        },
+        "revert_state": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Pending/active revert cursor & workspace restore status (Kilo SessionTable.revert)."
+        }
+      }
+    },
+    "ProviderBinding": {
+      "title": "Provider Binding",
+      "description": "Links an orchestration session (e.g. T3 Code) to underlying native provider sessions/threads (Codex, Claude Code, etc.).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "harness"
+      ],
+      "properties": {
+        "harness": {
+          "$ref": "#/$defs/HarnessName"
+        },
+        "provider": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Provider name (e.g. 'codex', 'claudeCode')."
+        },
+        "driver": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "T3 Code V2 driver identifier."
+        },
+        "provider_instance_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "T3 Code provider_instance_id."
+        },
+        "provider_session_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Provider runtime session ID."
+        },
+        "provider_thread_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Underlying native thread/session ID (e.g. Codex ThreadId, Claude sessionId)."
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Binding status."
+        },
+        "model": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ModelRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Model bound to this provider session."
+        },
+        "updated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$",
+          "description": "RFC 3339 timestamp of last binding update."
+        },
+        "raw_metadata": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Raw binding payload."
+        }
+      }
+    },
+    "SyncCursor": {
+      "title": "Harness Synchronization Cursor",
+      "description": "Tracks the watermark last read from or written to a peer harness for echo-free single-mode bidirectional delta synchronization and destructive-compaction reset detection (e.g. Strix).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "native_session_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Bound native session/thread/run ID in this harness."
+        },
+        "native_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Filesystem path to the bound native session store."
+        },
+        "last_canonical_entry_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "ID of the last canonical Agent Session entry synchronized with this harness."
+        },
+        "native_byte_offset": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Byte offset for append-only JSONL tailing (Codex, Claude, Pi, AGY mirror)."
+        },
+        "native_seq": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Last synchronized native sequence/ordinal/step_index (Codex ordinal, AGY step_index, Kilo seq, T3 sequence, Strix row id)."
+        },
+        "native_row_count": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Row count snapshot used to detect destructive in-place rewrites (Strix clear_session)."
+        },
+        "native_first_row_id": {
+          "type": [
+            "string",
+            "integer",
+            "null"
+          ],
+          "description": "First message row ID used to detect in-place truncation/replacement."
+        },
+        "native_first_row_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "SHA-256 or content digest of the first native row to detect in-place checkpoint replacement."
+        },
+        "compaction_epoch": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Monotonic counter incremented whenever a destructive compaction reset is observed."
+        },
+        "last_synced_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$",
+          "description": "RFC 3339 timestamp of last sync pass."
+        }
+      }
+    },
+    "SessionMetadata": {
+      "title": "Session Metadata",
+      "description": "Top-level metadata for a logical agent session.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "created_at",
+        "workspace",
+        "origin"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Canonical logical session ID."
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Human-readable session title (Pi SessionInfo, Codex session_index, AGY annotations, Kilo/T3 title)."
+        },
+        "slug": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Short slug identifier (Claude slug shared across continuations, Kilo session.slug)."
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$",
+          "description": "RFC 3339 session creation timestamp."
+        },
+        "updated_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$",
+          "description": "RFC 3339 timestamp of last update."
+        },
+        "archived_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$",
+          "description": "RFC 3339 timestamp when archived, or null."
+        },
+        "workspace": {
+          "$ref": "#/$defs/WorkspaceInfo"
+        },
+        "origin": {
+          "$ref": "#/$defs/SessionOrigin"
+        },
+        "active_state": {
+          "$ref": "#/$defs/ActiveState"
+        },
+        "usage_totals": {
+          "$ref": "#/$defs/TokenUsage"
+        },
+        "provider_bindings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ProviderBinding"
+          },
+          "description": "Bindings to underlying provider threads (used by orchestrators like T3 Code and sync hubs)."
+        },
+        "sync_cursors": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/SyncCursor"
+          },
+          "description": "Per-harness synchronization cursors keyed by harness name (or '<harness>:<instance>')."
+        }
+      }
+    },
+    "ForkLineage": {
+      "title": "Fork Lineage",
+      "description": "Lineage metadata when a stream represents a fork or revert branch from another stream.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "forked_from_stream_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Parent stream/thread ID forked from."
+        },
+        "forked_from_entry_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Entry ID at the fork boundary."
+        },
+        "forked_from_seq_exclusive": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Codex forked_from_ordinal_exclusive boundary."
+        },
+        "history_base_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Codex HistoryPosition / base reference for reverted or forked rollouts."
+        }
+      }
+    },
+    "ExecutionStream": {
+      "title": "Execution Stream",
+      "description": "A distinct timeline within the session: main thread, subagent (Claude agent-<id>, AGY child conversation, Strix child agent, Codex subagent), workflow agent, fork branch, or T3 Code orchestration node.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Canonical stream identifier (typically 'main' for root stream)."
+        },
+        "kind": {
+          "type": "string",
+          "enum": [
+            "main",
+            "subagent",
+            "workflow_agent",
+            "fork_branch",
+            "orchestration_node"
+          ],
+          "description": "Structural role of this execution stream."
+        },
+        "parent_stream_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Parent ExecutionStream ID (null for root streams)."
+        },
+        "spawned_by_entry_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Canonical entry ID that spawned this stream."
+        },
+        "spawned_by_tool_call_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Tool call ID that launched this subagent/stream (e.g. Claude Agent tool_use.id)."
+        },
+        "depth": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Nesting depth (0 for main, 1+ for subagents)."
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Human-readable name or description (Claude sidecar description, Strix agent name, AGY agent_name)."
+        },
+        "role": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Agent role or type (Codex agent_role, Claude agentType, Kilo agent)."
+        },
+        "nickname": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Unique agent nickname (Codex agent_nickname)."
+        },
+        "agent_path": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Canonical hierarchical agent path (Codex agent_path)."
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "pending",
+            "running",
+            "waiting",
+            "idle",
+            "completed",
+            "stopped",
+            "failed",
+            "crashed",
+            "budget_paused",
+            "interrupted",
+            "canceled",
+            null
+          ],
+          "title": "Stream Status",
+          "description": "Execution status of this stream/agent."
+        },
+        "wait_kind": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "user",
+            "agents",
+            "stalled",
+            null
+          ],
+          "title": "Wait Kind",
+          "description": "Reason a parked agent is waiting (Strix AgentCoordinator wait_kinds)."
+        },
+        "active_leaf_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Current leaf entry ID within this stream."
+        },
+        "model": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ModelRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Model assigned to this stream."
+        },
+        "fork_lineage": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ForkLineage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fork/revert lineage metadata."
+        },
+        "raw_metadata": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Verbatim stream-level metadata (e.g. Claude .meta.json, Strix agent metadata, Codex subagent SessionMeta fields)."
+        }
+      }
+    },
+    "EntryOrigin": {
+      "title": "Entry Origin",
+      "description": "Per-entry provenance and lossless raw payload preservation. Enables single-mode delta sync (never rewriting own turns) and byte-exact same-harness reconstruction.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "harness"
+      ],
+      "properties": {
+        "harness": {
+          "$ref": "#/$defs/HarnessName"
+        },
+        "native_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Native record ID (Claude uuid, Pi id, Kilo msg/prt ID, T3 event_id/node_id, Strix row id)."
+        },
+        "native_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Native record discriminator (Codex RolloutItem tag, AGY step type, Claude type/subtype, Pi type)."
+        },
+        "native_stream_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Native thread/session/agent ID where this entry originated."
+        },
+        "native_seq": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Native sequence number, ordinal, or step_index."
+        },
+        "raw": {
+          "description": "Verbatim JSON representation of the native record (optional; preserves exact structure for same-harness replay and TunnelEnvelope)."
+        },
+        "raw_protobuf_b64": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Base64-encoded exact Protobuf wire bytes (used by AGY steps.step_payload to guarantee byte-identical round-trip despite Proto3 zero-value omission)."
+        },
+        "extra_fields": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Unmapped native sibling fields preserved outside the typed canonical properties."
+        }
+      }
+    },
+    "ToolSpec": {
+      "title": "Tool Specification",
+      "description": "Tool declaration inside system_context (Pi toolsAdded/deferred, Claude prompt_snapshot/deferred_tools_record, Codex dynamic_tools).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Tool name."
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Tool description text."
+        },
+        "parameters": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "JSON Schema parameters object (Pi/OpenAI/MCP style)."
+        },
+        "input_schema": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "JSON Schema input_schema object (Anthropic/Claude style)."
+        },
+        "server_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "MCP server name if provided via MCP."
+        }
+      }
+    },
+    "StructuredToolOutput": {
+      "title": "Structured Tool Output",
+      "description": "Normalized structured metadata returned alongside a tool result (Claude toolUseResult, Codex FileChange/exec metadata, Kilo structured/outputPaths, AGY typed generic payload).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "stdout": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Standard output stream."
+        },
+        "stderr": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Standard error stream."
+        },
+        "exit_code": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Process exit code."
+        },
+        "structured_patch": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Structured edit hunks (Claude toolUseResult.structuredPatch)."
+        },
+        "spawned_agent_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Spawned child agent ID (Claude toolUseResult.agentId, AGY invoke_subagent conversation_id)."
+        },
+        "async_status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "completed",
+            "async_launched",
+            "forked",
+            null
+          ],
+          "description": "Claude Code toolUseResult.status for Agent/Skill invocations."
+        },
+        "files_changed": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "$ref": "#/$defs/CheckpointFileChange"
+              }
+            ]
+          },
+          "description": "Files created, modified, or deleted by the tool call."
+        },
+        "raw": {
+          "description": "Additional tool-specific structured output fields preserved losslessly."
+        }
+      }
+    },
+    "CheckpointFileChange": {
+      "title": "Checkpoint File Change",
+      "description": "File state or diff metadata inside a checkpoint or tool output (Claude file-history-snapshot, Kilo summary_diffs, T3 Code checkpoint diffs).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "File path relative to workspace root or absolute path."
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Change status (e.g. 'added', 'modified', 'deleted', 'renamed', 'restored')."
+        },
+        "backup_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Backup filename/hash reference (e.g. Claude file-history backupFileName)."
+        },
+        "before_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Content hash or git blob before change."
+        },
+        "after_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Content hash or git blob after change."
+        },
+        "additions": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Added line count."
+        },
+        "deletions": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Deleted line count."
+        }
+      }
+    },
+    "TextBlock": {
+      "title": "Text Content Block",
+      "description": "Plain text content block.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "text"
+      ],
+      "properties": {
+        "type": {
+          "const": "text"
+        },
+        "text": {
+          "type": "string",
+          "description": "UTF-8 text content."
+        },
+        "synthetic": {
+          "type": "boolean",
+          "description": "True if harness-synthesized rather than model/user authored (Kilo TextPartData.synthetic)."
+        },
+        "ignored": {
+          "type": "boolean",
+          "description": "True if excluded from model prompt assembly (Kilo TextPartData.ignored)."
+        }
+      }
+    },
+    "ReasoningBlock": {
+      "title": "Reasoning Content Block",
+      "description": "Model thinking/reasoning block with optional provider-coupled cryptographic verification blobs (stripped when crossing providers).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "reasoning"
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Plain-text reasoning trace."
+        },
+        "redacted": {
+          "type": "boolean",
+          "description": "True for Anthropic redacted_thinking blocks."
+        },
+        "signature": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Anthropic thinking.signature verification token (provider-coupled)."
+        },
+        "encrypted_content": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "OpenAI Responses API encrypted_content reasoning payload (provider-coupled)."
+        },
+        "provider_metadata": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Kilo/Vercel AI SDK providerMetadata."
+        },
+        "raw_thinking": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "AGY PlannerResponse.raw_thinking field."
+        }
+      }
+    },
+    "ToolCallBlock": {
+      "title": "Tool Call Content Block",
+      "description": "Assistant-emitted tool invocation block.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "name"
+      ],
+      "properties": {
+        "type": {
+          "const": "tool_call"
+        },
+        "call_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Tool invocation ID (null when absent, e.g. AGY JSONL mirror without .db)."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Native tool name in the originating harness."
+        },
+        "canonical_tool": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CanonicalToolName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Normalized canonical primitive category for cross-harness mapping."
+        },
+        "arguments": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Parsed JSON arguments object."
+        },
+        "arguments_raw": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Raw JSON/patch string when arguments aren't an object (e.g. Codex apply_patch, AGY arguments_json)."
+        },
+        "server_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "MCP server name for MCP tool calls."
+        },
+        "provider_executed": {
+          "type": "boolean",
+          "description": "True for server/provider-executed tools (Claude server_tool_use, Kilo provider.executed)."
+        },
+        "provider_metadata": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Provider-specific call metadata."
+        }
+      }
+    },
+    "ToolResultBlock": {
+      "title": "Tool Result Content Block",
+      "description": "Tool execution output embedded within a message (Claude tool_result, Pi toolResult, Strix function_call_output).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "const": "tool_result"
+        },
+        "call_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Matching ToolCallBlock.call_id."
+        },
+        "tool_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Tool name if known."
+        },
+        "is_error": {
+          "type": "boolean",
+          "description": "True if the tool call failed."
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Execution status (e.g. 'completed', 'error', 'rejected')."
+        },
+        "content": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tool output text or nested content block array."
+        },
+        "structured_output": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/StructuredToolOutput"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Structured tool result metadata (or bare string when Claude toolUseResult is a string)."
+        },
+        "duration_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Tool execution duration in milliseconds."
+        }
+      }
+    },
+    "MediaBlock": {
+      "title": "Media Content Block",
+      "description": "Image, audio, video, or PDF attachment (supports inline base64, URIs, provider file IDs, and Strix/Codex elided placeholders).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "media_type"
+      ],
+      "properties": {
+        "type": {
+          "const": "media"
+        },
+        "media_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "High-level media category (e.g. 'image', 'audio', 'video', 'pdf')."
+        },
+        "mime_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "IANA media type (e.g. 'image/png')."
+        },
+        "encoding": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "base64",
+            "uri",
+            "file_id",
+            "elided",
+            null
+          ],
+          "title": "Media Encoding",
+          "description": "Payload encoding mode."
+        },
+        "data": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Base64-encoded inline payload when encoding == 'base64'."
+        },
+        "uri": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "File/data URI when encoding == 'uri'."
+        },
+        "file_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Provider-managed file ID (e.g. Codex file audio/image ID)."
+        },
+        "elided_placeholder": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Placeholder text when media was stripped (e.g. Strix '[older screenshot elided to bound context memory]')."
+        },
+        "transcript": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Audio speech transcript (Codex CodexHarnessMetadata audio transcripts)."
+        }
+      }
+    },
+    "FileRefBlock": {
+      "title": "File Reference Content Block",
+      "description": "Structured file/symbol/resource mention or attachment (Kilo FilePart, Claude @ file attachment).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "path"
+      ],
+      "properties": {
+        "type": {
+          "const": "file_ref"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "File path."
+        },
+        "uri": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional file:// or MCP resource URI."
+        },
+        "mime_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional MIME type."
+        },
+        "range": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Optional line/character selection range."
+        },
+        "content": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional materialized file snippet."
+        }
+      }
+    },
+    "ExtOpaqueBlock": {
+      "$dynamicAnchor": "extOpaqueBlock",
+      "description": "Dynamic extension hook for typing ProviderOpaqueBlock payloads by provider and native_type."
+    },
+    "ProviderOpaqueBlock": {
+      "title": "Provider Opaque Content Block",
+      "description": "Fallback block for provider-specific or unrecognized content shapes that must survive round-trip untouched.",
+      "type": "object",
+      "allOf": [
+        {
+          "$dynamicRef": "#extOpaqueBlock"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "type",
+        "provider",
+        "native_type",
+        "payload"
+      ],
+      "properties": {
+        "type": {
+          "const": "provider_opaque"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Originating provider/harness."
+        },
+        "native_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Native content block type string."
+        },
+        "payload": {
+          "description": "Raw JSON payload of the opaque block."
+        }
+      }
+    },
+    "ContentBlock": {
+      "title": "Content Block",
+      "description": "Polymorphic content unit inside messages, tool executions, and context edits.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/TextBlock"
+        },
+        {
+          "$ref": "#/$defs/ReasoningBlock"
+        },
+        {
+          "$ref": "#/$defs/ToolCallBlock"
+        },
+        {
+          "$ref": "#/$defs/ToolResultBlock"
+        },
+        {
+          "$ref": "#/$defs/MediaBlock"
+        },
+        {
+          "$ref": "#/$defs/FileRefBlock"
+        },
+        {
+          "$ref": "#/$defs/ProviderOpaqueBlock"
+        }
+      ]
+    },
+    "EntryBase": {
+      "title": "Session Entry Base",
+      "description": "Common envelope fields shared by all 16 SessionEntry variants.",
+      "type": "object",
+      "required": [
+        "id",
+        "stream_id",
+        "seq",
+        "timestamp",
+        "kind",
+        "origin"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique entry ID within the Agent Session document."
+        },
+        "stream_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "ID of the owning ExecutionStream."
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "0-based monotonic sequence index within the document or stream."
+        },
+        "parent_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Parent entry ID for tree/DAG topology (Pi parentId, Claude parentUuid). Null for roots or linear streams."
+        },
+        "logical_parent_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Logical pre-reset link across compaction boundaries (Claude logicalParentUuid on compact_boundary)."
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$",
+          "description": "RFC 3339 entry creation timestamp."
+        },
+        "completed_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$",
+          "description": "RFC 3339 completion timestamp when tracked separately (AGY, Kilo, T3 Code)."
+        },
+        "kind": {
+          "type": "string",
+          "description": "Discriminated entry variant kind."
+        },
+        "origin": {
+          "$ref": "#/$defs/EntryOrigin"
+        },
+        "annotations": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Non-semantic tags/flags (e.g. {'codex_ui_mirror': true} to avoid duplicating Codex event_msg mirrors)."
+        }
+      }
+    },
+    "SystemContextEntry": {
+      "title": "System Context Entry",
+      "description": "System prompt, tool loadout, and incremental prompt/tool diffs (Pi system messages with sections/toolsAdded/toolsRemoved, Claude prompt_snapshot & deferred_tools_record, Codex base_instructions & dynamic_tools, Kilo session_context_epoch).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "mode"
+      ],
+      "properties": {
+        "kind": {
+          "const": "system_context",
+          "description": "Discriminator for System Context Entry."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "full",
+            "delta",
+            "epoch_baseline"
+          ],
+          "description": "Whether this establishes a full prompt baseline or patches sections/tools incrementally."
+        },
+        "content": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Rendered system prompt text (if stored flat)."
+        },
+        "sections": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": "Named prompt sections (Pi sections map; null removes a section in delta mode)."
+        },
+        "tools_added": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolSpec"
+          },
+          "description": "Tools added or declared at this step."
+        },
+        "tools_removed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Tool names removed in delta mode (Pi toolsRemoved)."
+        },
+        "deferred_tools": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolSpec"
+          },
+          "description": "On-demand/deferred tools (Claude deferred_tools_record, Codex defer_loading)."
+        },
+        "epoch_seq": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Context epoch baseline sequence (Kilo session_context_epoch.baseline_seq)."
+        }
+      }
+    },
+    "UserMessageEntry": {
+      "title": "User Message Entry",
+      "description": "User input, harness meta-injection, queued/steered prompt, or background task notification.",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "content"
+      ],
+      "properties": {
+        "kind": {
+          "const": "user_message",
+          "description": "Discriminator for User Message Entry."
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContentBlock"
+          },
+          "description": "Ordered content blocks."
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "human",
+            "sdk",
+            "meta_injection",
+            "queued",
+            "steered",
+            "notification",
+            "implicit"
+          ],
+          "description": "Origin classification distinguishing genuine human input from injected meta/notifications."
+        },
+        "delivery": {
+          "type": "string",
+          "enum": [
+            "immediate",
+            "steer",
+            "queue"
+          ],
+          "description": "Delivery semantics (Kilo session_input steer vs queue, AGY/ACP steering)."
+        },
+        "prompt_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Turn/cycle prompt identifier (Claude promptId)."
+        },
+        "xml_envelope": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Parsed wrapper tags stripped from raw prompt text (e.g. AGY <USER_REQUEST>/<ADDITIONAL_METADATA>, Claude <local-command-caveat>/<command-name>)."
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Structured prompt attachments."
+        }
+      }
+    },
+    "AssistantMessageEntry": {
+      "title": "Assistant Message Entry",
+      "description": "Model response turn (text, reasoning, tool_call proposals, model ref, stop reason, deduplicated usage).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "content"
+      ],
+      "properties": {
+        "kind": {
+          "const": "assistant_message",
+          "description": "Discriminator for Assistant Message Entry."
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContentBlock"
+          },
+          "description": "Ordered response blocks (text, reasoning, tool_call, etc.)."
+        },
+        "message_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Provider API message ID (e.g. Anthropic msg_01... used to deduplicate Claude Code multi-fragment usage)."
+        },
+        "model": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ModelRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Physical model that produced this response."
+        },
+        "thinking_level": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Thinking/reasoning effort level requested for this turn."
+        },
+        "stop_reason": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Completion stop reason (e.g. 'stop', 'end_turn', 'tool_use', 'max_tokens')."
+        },
+        "usage": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TokenUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Deduplicated token and cost usage for this response."
+        },
+        "synthetic": {
+          "type": "boolean",
+          "description": "True if generated synthetically by the harness (e.g. Claude message.model == '<synthetic>', Kilo synthetic)."
+        },
+        "error": {
+          "type": [
+            "object",
+            "string",
+            "null"
+          ],
+          "description": "Provider/turn error details if the response failed."
+        },
+        "snapshot_ref": {
+          "type": [
+            "object",
+            "string",
+            "null"
+          ],
+          "description": "Pre/post turn git snapshot reference (Kilo Assistant.snapshot)."
+        }
+      }
+    },
+    "ToolExecutionEntry": {
+      "title": "Tool Execution Entry",
+      "description": "Standalone tool execution record (AGY GENERIC step, T3 Code turn_item, Kilo AssistantTool, or separated tool call/result pairs).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "tool_name",
+        "status"
+      ],
+      "properties": {
+        "kind": {
+          "const": "tool_execution",
+          "description": "Discriminator for Tool Execution Entry."
+        },
+        "call_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Tool invocation ID linking back to ToolCallBlock.call_id."
+        },
+        "tool_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Native tool name in the originating harness."
+        },
+        "canonical_tool": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/CanonicalToolName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Normalized canonical primitive category."
+        },
+        "source_assistant_entry_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "AssistantMessageEntry ID that issued this tool call (Claude sourceToolAssistantUUID)."
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "running",
+            "completed",
+            "error",
+            "canceled",
+            "rejected"
+          ],
+          "description": "Execution lifecycle status."
+        },
+        "arguments": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Parsed tool arguments."
+        },
+        "arguments_raw": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Raw unparsed tool arguments string."
+        },
+        "is_error": {
+          "type": "boolean",
+          "description": "True if the tool execution failed."
+        },
+        "content": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ContentBlock"
+          },
+          "description": "Tool output content blocks."
+        },
+        "structured_output": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/StructuredToolOutput"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Structured execution output or bare string."
+        },
+        "duration_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Execution duration in milliseconds."
+        },
+        "server_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "MCP server name if MCP tool."
+        }
+      }
+    },
+    "CompactionEntry": {
+      "title": "Compaction Entry",
+      "description": "Context-window compaction boundary (Codex compacted, Claude system/compact_boundary + summary, Pi compaction, Kilo compaction, Strix destructive rewrite reset).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "trigger",
+        "summary"
+      ],
+      "properties": {
+        "kind": {
+          "const": "compaction",
+          "description": "Discriminator for Compaction Entry."
+        },
+        "trigger": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "manual",
+            "destructive_rewrite"
+          ],
+          "description": "How compaction was initiated ('destructive_rewrite' records in-place reset detection on Strix)."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Generated summary text replacing older context."
+        },
+        "recent": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Recent-context verbatim carry-over text (Kilo V2 Compaction.recent)."
+        },
+        "first_kept_entry_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pi firstKeptEntryId pointing to earliest retained pre-compaction entry (or own ID for retain-none)."
+        },
+        "replacement_entries": {
+          "type": "array",
+          "items": true,
+          "description": "Synthesized replacement context items (Codex CompactedItem.replacement_history)."
+        },
+        "pre_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Token count prior to compaction (Claude compactMetadata.preTokens, Pi tokensBefore)."
+        },
+        "post_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Token count after compaction."
+        },
+        "window_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Codex ContextWindowId."
+        },
+        "window_number": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Codex compaction window_number."
+        },
+        "system_checkpoint": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Full system prompt/tool state at compaction boundary (Pi CompactionEntry.systemMessage)."
+        },
+        "usage": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TokenUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Token usage spent generating the compaction summary."
+        },
+        "details": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "File tracking or extension metadata (Pi details: {readFiles, modifiedFiles})."
+        },
+        "from_extension": {
+          "type": "boolean",
+          "description": "True if generated by a hook/extension (Pi fromHook)."
+        }
+      }
+    },
+    "BranchSummaryEntry": {
+      "title": "Branch Summary Entry",
+      "description": "LLM-generated summary of an abandoned branch when navigating a session tree (Pi BranchSummaryEntry).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "summary"
+      ],
+      "properties": {
+        "kind": {
+          "const": "branch_summary",
+          "description": "Discriminator for Branch Summary Entry."
+        },
+        "from_entry_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Leaf entry ID of the abandoned branch (Pi fromId)."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Summary text of the abandoned branch."
+        },
+        "usage": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TokenUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Token usage from generating the branch summary."
+        },
+        "details": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "File tracking or extension metadata."
+        },
+        "from_extension": {
+          "type": "boolean",
+          "description": "True if generated by an extension (Pi fromHook)."
+        }
+      }
+    },
+    "ContextEditEntry": {
+      "title": "Context Edit Entry",
+      "description": "Append-only, branch-relative mutation of an earlier entry's LLM-visible content without altering raw history or accounting (Pi ContextEditEntry).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "target_entry_id",
+        "operation"
+      ],
+      "properties": {
+        "kind": {
+          "const": "context_edit",
+          "description": "Discriminator for Context Edit Entry."
+        },
+        "target_entry_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Entry ID being edited or omitted."
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "omit",
+            "replace"
+          ],
+          "description": "'omit' drops the target from LLM context; 'replace' substitutes content."
+        },
+        "replacement_content": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ContentBlock"
+              }
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Replacement content when operation == 'replace'; null when operation == 'omit'."
+        }
+      }
+    },
+    "ModelChangeEntry": {
+      "title": "Model Change Entry",
+      "description": "Mid-session switch of model, thinking level, or active agent (Pi model_change / thinking_level_change, Kilo model-switched / agent-switched, Codex TurnContext change, AGY USER_SETTINGS_CHANGE).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "model"
+      ],
+      "properties": {
+        "kind": {
+          "const": "model_change",
+          "description": "Discriminator for Model Change Entry."
+        },
+        "model": {
+          "$ref": "#/$defs/ModelRef"
+        },
+        "previous_model": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ModelRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Previous active model if known."
+        },
+        "thinking_level": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "New thinking/reasoning level."
+        },
+        "agent_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "New active agent/mode name."
+        }
+      }
+    },
+    "UsageEventEntry": {
+      "title": "Usage Event Entry",
+      "description": "Out-of-band token/cost accounting event excluded from LLM context (Pi usage entries like cache_warm, Codex token_usage_record / token_count, Kilo step-finish).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "usage_kind",
+        "usage"
+      ],
+      "properties": {
+        "kind": {
+          "const": "usage_event",
+          "description": "Discriminator for Usage Event Entry."
+        },
+        "usage_kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Accounting operation kind (e.g. 'cache_warm', 'turn_usage', 'step_finish')."
+        },
+        "model": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ModelRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Model attributed to this usage."
+        },
+        "usage": {
+          "$ref": "#/$defs/TokenUsage"
+        },
+        "cumulative_usage": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TokenUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Running session totals if reported alongside incremental usage (Codex total_token_usage)."
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Human-readable notice qualifier (Pi UsageEntry.note)."
+        }
+      }
+    },
+    "PermissionEventEntry": {
+      "title": "Permission Event Entry",
+      "description": "Tool/file approval or denial record (AGY TrajectoryPermissions, Strix ~/.strix/approval-history/*.jsonl, Kilo PermissionTable, T3 Code runtime_requests).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "action"
+      ],
+      "properties": {
+        "kind": {
+          "const": "permission_event",
+          "description": "Discriminator for Permission Event Entry."
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Action or tool being authorized (e.g. 'run_command', 'file_access', 'edit')."
+        },
+        "target": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Target path, command, or resource identifier."
+        },
+        "is_directory": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "AGY FileAccessPermission.is_directory."
+        },
+        "allow": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "True if granted, false if denied, null if pending request."
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "unspecified",
+            "once",
+            "conversation",
+            "workspace",
+            "project",
+            "global"
+          ],
+          "description": "Duration/scope of the permission grant (AGY PermissionScope)."
+        },
+        "user_deny_instruction": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional reason/instruction supplied on denial."
+        },
+        "summary": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Short human-readable summary (Strix approval-history summary)."
+        },
+        "content": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Full approved/denied command or request payload."
+        },
+        "rule_source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Source of rule/decision (e.g. 'interactive_user', 'policy', 'project_saved')."
+        }
+      }
+    },
+    "CheckpointEntry": {
+      "title": "Checkpoint Entry",
+      "description": "Workspace snapshot, file backup, diff blob, or rewind/revert marker (Claude file-history-snapshot, Kilo snapshot/patch/revert, T3 Code checkpoint_scopes/checkpoints/checkpoint_diff_blobs, AGY CHECKPOINT/rewind).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "checkpoint_id",
+        "checkpoint_kind"
+      ],
+      "properties": {
+        "kind": {
+          "const": "checkpoint",
+          "description": "Discriminator for Checkpoint Entry."
+        },
+        "checkpoint_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Checkpoint identifier."
+        },
+        "scope_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "T3 Code checkpoint_scope_id."
+        },
+        "parent_checkpoint_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Parent checkpoint ID."
+        },
+        "checkpoint_kind": {
+          "type": "string",
+          "enum": [
+            "git_snapshot",
+            "file_history",
+            "diff_blob",
+            "revert",
+            "rewind"
+          ],
+          "description": "Mechanism used to capture or restore workspace state."
+        },
+        "ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Git commit/tree hash or backup reference."
+        },
+        "from_seq": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Starting turn/sequence for diff range (T3 Code from_turn_count)."
+        },
+        "to_seq": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Ending turn/sequence for diff range (T3 Code to_turn_count)."
+        },
+        "diff_text": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Unified diff text (T3 Code checkpoint_diff_blobs.diff)."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/CheckpointFileChange"
+          },
+          "description": "Tracked file changes and backup refs in this checkpoint."
+        },
+        "workspace_restore_status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Kilo workspace restore status ('restored', 'snapshots-disabled', 'unavailable', 'not-a-git-repo')."
+        }
+      }
+    },
+    "PlanEntry": {
+      "title": "Plan Entry",
+      "description": "Structured implementation plan, task list, or todo checklist (AGY task.md/implementation_plan.md, Kilo TodoTable, T3 Code projection_plans, Claude tasks/plans).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "format"
+      ],
+      "properties": {
+        "kind": {
+          "const": "plan",
+          "description": "Discriminator for Plan Entry."
+        },
+        "plan_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Plan identifier."
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Plan title."
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Plan lifecycle status (e.g. 'proposed', 'approved', 'in_progress', 'completed')."
+        },
+        "format": {
+          "type": "string",
+          "enum": [
+            "markdown",
+            "todos",
+            "structured"
+          ],
+          "description": "Payload encoding format."
+        },
+        "content": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Markdown or serialized plan body."
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Structured todo/step items ({content, status, priority, position})."
+        }
+      }
+    },
+    "InterAgentMessageEntry": {
+      "title": "Inter-Agent Message Entry",
+      "description": "Agent-to-agent coordination message (Codex InterAgentCommunication, AGY brain/messages/<uuid>.json, Strix AgentRuntime mailbox).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "content"
+      ],
+      "properties": {
+        "kind": {
+          "const": "inter_agent_message",
+          "description": "Discriminator for Inter-Agent Message Entry."
+        },
+        "from_stream_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Sender stream/agent ID."
+        },
+        "to_stream_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Recipient stream/agent ID."
+        },
+        "priority": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Delivery priority."
+        },
+        "trigger_turn": {
+          "type": "boolean",
+          "description": "Whether receipt triggers an immediate agent turn (Codex InterAgentCommunicationMetadataPayload.trigger_turn)."
+        },
+        "content": {
+          "type": "string",
+          "description": "Message payload text."
+        },
+        "read": {
+          "type": "boolean",
+          "description": "Delivery/read acknowledgment flag (AGY messages/read.json)."
+        }
+      }
+    },
+    "AnnotationEntry": {
+      "title": "Annotation Entry",
+      "description": "Non-context bookmark, title, or summary attachment (Pi label & session_info, Claude summary {leafUuid} & custom-title, Codex session_index rename, AGY annotations/*.pbtxt).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "const": "annotation",
+          "description": "Discriminator for Annotation Entry."
+        },
+        "target_entry_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Entry ID targeted by a label/bookmark (Pi LabelEntry.targetId)."
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Bookmark label string (null clears a label)."
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Session/conversation title update."
+        },
+        "summary": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Summary string attached to a leaf (Claude summary entry)."
+        },
+        "leaf_entry_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Leaf entry ID targeted by summary (Claude leafUuid)."
+        }
+      }
+    },
+    "SystemEventEntry": {
+      "title": "System Event Entry",
+      "description": "Diagnostic, lifecycle, turn-duration, hook, or API error event (Claude system/*, AGY SYSTEM_MESSAGE/ERROR_MESSAGE, Codex EventMsg/WorldState/TurnContext, Kilo Shell/Retry).",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "subtype"
+      ],
+      "properties": {
+        "kind": {
+          "const": "system_event",
+          "description": "Discriminator for System Event Entry."
+        },
+        "subtype": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Event subtype (e.g. 'turn_duration', 'api_error', 'local_command', 'turn_context', 'shell')."
+        },
+        "level": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Severity level (e.g. 'info', 'warn', 'error')."
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Human-readable event message."
+        },
+        "duration_ms": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "description": "Duration in milliseconds if applicable."
+        },
+        "error": {
+          "type": [
+            "object",
+            "string",
+            "null"
+          ],
+          "description": "Error object or string (AGY CortexErrorDetails, Claude api_error)."
+        },
+        "data": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Additional structured event payload."
+        }
+      }
+    },
+    "ExtCustomEntry": {
+      "$dynamicAnchor": "extCustomEntry",
+      "description": "Dynamic extension hook for typing CustomEntry payloads by custom_type."
+    },
+    "CustomEntry": {
+      "title": "Custom Entry",
+      "description": "Extension-owned state or tunneled Agent Session metadata (Pi custom / custom_message, T3 Code custom orchestration events). Entries with participates_in_context=false are ignored by LLM prompt builders.",
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "#/$defs/EntryBase"
+        },
+        {
+          "if": {
+            "properties": {
+              "custom_type": {
+                "const": "agent-session.envelope.v1"
+              }
+            },
+            "required": [
+              "custom_type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "data": {
+                "$ref": "#/$defs/TunnelEnvelope"
+              }
+            }
+          }
+        },
+        {
+          "$dynamicRef": "#extCustomEntry"
+        }
+      ],
+      "unevaluatedProperties": false,
+      "required": [
+        "kind",
+        "custom_type",
+        "participates_in_context"
+      ],
+      "properties": {
+        "kind": {
+          "const": "custom",
+          "description": "Discriminator for Custom Entry."
+        },
+        "custom_type": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Namespaced extension/tunnel type (e.g. 'agent-session.envelope.v1', 'pi.virtual-model-state')."
+        },
+        "participates_in_context": {
+          "type": "boolean",
+          "description": "True for Pi custom_message; false for non-LLM persistence & Agent Session lossless tunneling."
+        },
+        "display": {
+          "type": "boolean",
+          "description": "Whether UI renders this entry."
+        },
+        "content": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/ContentBlock"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Context-injected content when participates_in_context is true."
+        },
+        "data": {
+          "description": "Arbitrary extension JSON payload, or a TunnelEnvelope when custom_type == 'agent-session.envelope.v1'."
+        }
+      }
+    },
+    "SessionEntry": {
+      "title": "Session Entry",
+      "description": "Discriminated union of all 16 canonical session timeline entries.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/SystemContextEntry"
+        },
+        {
+          "$ref": "#/$defs/UserMessageEntry"
+        },
+        {
+          "$ref": "#/$defs/AssistantMessageEntry"
+        },
+        {
+          "$ref": "#/$defs/ToolExecutionEntry"
+        },
+        {
+          "$ref": "#/$defs/CompactionEntry"
+        },
+        {
+          "$ref": "#/$defs/BranchSummaryEntry"
+        },
+        {
+          "$ref": "#/$defs/ContextEditEntry"
+        },
+        {
+          "$ref": "#/$defs/ModelChangeEntry"
+        },
+        {
+          "$ref": "#/$defs/UsageEventEntry"
+        },
+        {
+          "$ref": "#/$defs/PermissionEventEntry"
+        },
+        {
+          "$ref": "#/$defs/CheckpointEntry"
+        },
+        {
+          "$ref": "#/$defs/PlanEntry"
+        },
+        {
+          "$ref": "#/$defs/InterAgentMessageEntry"
+        },
+        {
+          "$ref": "#/$defs/AnnotationEntry"
+        },
+        {
+          "$ref": "#/$defs/SystemEventEntry"
+        },
+        {
+          "$ref": "#/$defs/CustomEntry"
+        }
+      ]
+    },
+    "ExternalArtifact": {
+      "title": "External Sidecar Artifact",
+      "description": "Sidecar files persisted outside the main message log (AGY brain/*.md & steps/<idx>/output.txt, Strix vulnerabilities.json & penetration_test_report.md, Claude file-history blobs & workflow scripts, Kilo session_diff).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "relative_path",
+        "encoding",
+        "content"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Unique artifact identifier."
+        },
+        "kind": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Artifact kind (e.g. 'brain_markdown', 'step_output', 'vulnerability_report', 'file_backup', 'workflow_script', 'diff')."
+        },
+        "relative_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Relative path within the harness's session/brain/run directory."
+        },
+        "mime_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "MIME type."
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "utf-8",
+            "base64",
+            "json"
+          ],
+          "description": "Payload encoding."
+        },
+        "content": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "additionalProperties": true
+            },
+            {
+              "type": "array",
+              "items": true
+            }
+          ],
+          "description": "Artifact payload."
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Optional lowercase hex SHA-256 digest."
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Sidecar metadata (e.g. AGY .metadata.json sibling)."
+        }
+      }
+    },
+    "TunnelEnvelope": {
+      "title": "Lossless Tunnel Envelope",
+      "description": "Standardized non-LLM-visible wrapper embedded inside tunneling-capable hubs (Pi custom entry, Kilo session.metadata/event, T3 Code orchestration_v2_events) to guarantee 100% lossless A -> Hub -> A round-tripping.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "envelope_version",
+        "source_harness",
+        "encoding"
+      ],
+      "properties": {
+        "envelope_version": {
+          "const": "1.0.0",
+          "description": "Tunnel envelope version."
+        },
+        "source_harness": {
+          "$ref": "#/$defs/HarnessName"
+        },
+        "encoding": {
+          "type": "string",
+          "enum": [
+            "json",
+            "gzip+base64"
+          ],
+          "description": "Encoding of the embedded document or origin array."
+        },
+        "document": {
+          "oneOf": [
+            {
+              "$ref": "#"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Full Agent Session document (or base64 gzipped payload) preserved verbatim across the hub."
+        },
+        "entry_origins": {
+          "oneOf": [
+            {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/EntryOrigin"
+              }
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Compact alternative preserving per-entry EntryOrigin payloads without repeating normalized fields."
+        },
+        "checksum_sha256": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "SHA-256 checksum of the serialized source payload."
+        },
+        "created_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}[Tt]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$",
+          "description": "RFC 3339 timestamp when tunnel envelope was created."
+        }
+      }
+    },
+    "CodexHarnessState": {
+      "title": "Codex Auxiliary State",
+      "description": "Codex-specific metadata from rollout filenames, compression, state_5.sqlite, thread_history_1.sqlite, and session_index.jsonl.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "rollout_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Distinct RolloutId appended after '_' on reverted threads."
+        },
+        "compressed_zst": {
+          "type": "boolean",
+          "description": "True if stored cold-compressed as .jsonl.zst."
+        },
+        "history_mode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Codex ThreadHistoryMode."
+        },
+        "account_scoped": {
+          "type": "boolean",
+          "description": "SessionMeta.account_scoped."
+        },
+        "creator_user_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "SessionMeta.creator_user_id."
+        },
+        "creator_account_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "SessionMeta.creator_account_id."
+        },
+        "originator": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "SessionMeta.originator."
+        },
+        "state_db_thread": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Row snapshot from state_5.sqlite threads table."
+        },
+        "thread_history_projection_state": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Row snapshot from thread_history_1.sqlite thread_history_projection_state."
+        },
+        "session_index_entries": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Matching entries from session_index.jsonl."
+        }
+      }
+    },
+    "ClaudeCodeHarnessState": {
+      "title": "Claude Code Auxiliary State",
+      "description": "Claude Code raw JSONL lines (preserving pre-compaction duplicates & multi-fragment assistant splits), indexes, Desktop manifests, and workflow files.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "project_slug": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Encoded ~/.claude/projects/<project-slug> directory name."
+        },
+        "raw_line_archive": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Ordered raw JSONL lines prior to message.id / pre-compaction UUID deduplication."
+        },
+        "sessions_index_entry": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Entry from sessions-index.json."
+        },
+        "desktop_manifest": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Claude Desktop local_<sessionId>.json manifest linking cliSessionId."
+        },
+        "workflow_manifests": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Workflow manifests (wf_<run-id>.json) and journal records."
+        },
+        "file_history_refs": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": true
+              }
+            ]
+          },
+          "description": "References into ~/.claude/file-history/<session-id>/."
+        }
+      }
+    },
+    "AgyHarnessState": {
+      "title": "AGY Auxiliary State",
+      "description": "Google Antigravity SQLite/protobuf metadata tables, conversation_summaries.db row, dual-mirror flags, and pbtxt title annotation.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "app_data_dir": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Surface data folder ('antigravity-cli', 'antigravity', 'antigravity-ide')."
+        },
+        "surface": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Antigravity surface name."
+        },
+        "trajectory_meta": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "trajectory_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "cascade_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "trajectory_type": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "source": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "description": "Row from conversations/<uuid>.db trajectory_meta table."
+        },
+        "summary_row": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Row from conversation_summaries.db."
+        },
+        "raw_summary_protobuf_b64": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Base64 CascadeTrajectorySummary protobuf from conversation_summaries.raw_summary."
+        },
+        "gen_metadata_blobs": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": true
+              }
+            ]
+          },
+          "description": "Rows from conversations/<uuid>.db gen_metadata table (idx + base64 protobuf blob)."
+        },
+        "executor_metadata_blobs": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": true
+              }
+            ]
+          },
+          "description": "Rows from executor_metadata table."
+        },
+        "parent_references_blobs": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": true
+              }
+            ]
+          },
+          "description": "Rows from parent_references table."
+        },
+        "trajectory_metadata_blob_b64": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Base64 blob from trajectory_metadata_blob table."
+        },
+        "battle_mode_infos_blobs": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "additionalProperties": true
+              }
+            ]
+          },
+          "description": "Rows from battle_mode_infos table."
+        },
+        "annotation_title_pbtxt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Title stored in annotations/<uuid>.pbtxt."
+        },
+        "has_truncated_mirror": {
+          "type": "boolean",
+          "description": "True if brain/<uuid>/.system_generated/logs/transcript.jsonl had clipped fields."
+        }
+      }
+    },
+    "PiHarnessState": {
+      "title": "Pi Auxiliary State",
+      "description": "Pi session header and tree-root metadata.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "header_version": {
+          "type": "integer",
+          "enum": [
+            1,
+            2,
+            3
+          ],
+          "description": "Pi SessionHeader.version."
+        },
+        "parent_session": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pi SessionHeader.parentSession path."
+        },
+        "root_entry_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "All root entry IDs (supports Pi multi-root trees)."
+        },
+        "tunnel_custom_type": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "CustomEntry customType used if tunneling via Pi (default 'agent-session.envelope.v1')."
+        }
+      }
+    },
+    "T3CodeHarnessState": {
+      "title": "T3 Code Auxiliary State",
+      "description": "T3 Code statev2.sqlite event-sourced orchestration tables and CQRS projections.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "db_schema_version": {
+          "type": [
+            "integer",
+            "string",
+            "null"
+          ],
+          "description": "T3 Code SQLite migration/projection schema version."
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "T3 Code project_id."
+        },
+        "fork_run_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Migration 116 fork_run_ids_json membership list."
+        },
+        "runs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Rows from orchestration_v2_projection_runs."
+        },
+        "run_attempts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Rows from orchestration_v2_projection_run_attempts."
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Rows from orchestration_v2_projection_nodes."
+        },
+        "command_receipts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Rows from orchestration_v2_command_receipts."
+        },
+        "effect_outbox": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Rows from orchestration_v2_effect_outbox."
+        },
+        "projection_metadata": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Rows from orchestration_v2_projection_metadata."
+        },
+        "context_handoffs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Rows from orchestration_v2_projection_context_handoffs."
+        },
+        "context_transfers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Rows from orchestration_v2_projection_context_transfers."
+        },
+        "raw_events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Raw rows from orchestration_v2_events."
+        }
+      }
+    },
+    "StrixCoordinatorSnapshot": {
+      "title": "Strix AgentCoordinator Snapshot",
+      "description": "Exact serialized fields of strix.core.agents.AgentCoordinator.snapshot() stored in .state/agents.json.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "statuses": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "parent_of": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "names": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "pending_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "recovery_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "idle_resume_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "wait_kinds": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "mailboxes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            }
+          }
+        },
+        "errors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "budget_stopped": {
+          "type": "boolean"
+        },
+        "reserve_stopped": {
+          "type": "boolean"
+        },
+        "budget_paused": {
+          "type": "boolean"
+        },
+        "operator_paused": {
+          "type": "boolean"
+        },
+        "operator_hold": {
+          "type": "boolean"
+        },
+        "pause_reason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pause_detail": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "StrixHarnessState": {
+      "title": "Strix Auxiliary State",
+      "description": "Strix run metadata, AgentCoordinator snapshot (.state/agents.json), out-of-sandbox approval hash, and compaction count.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run_name": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Strix run directory name under ./strix_runs/."
+        },
+        "targets_info": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "run.json targets_info array."
+        },
+        "user_instruction": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "run.json user_instruction."
+        },
+        "coordinator_snapshot": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/StrixCoordinatorSnapshot"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Snapshot from .state/agents.json."
+        },
+        "approval_history_path_hash": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "32-char SHA-256 prefix naming ~/.strix/approval-history/<hash>.jsonl."
+        },
+        "destructive_compaction_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Count of destructive in-place compactions detected on agents.db."
+        }
+      }
+    },
+    "KiloHarnessState": {
+      "title": "Kilo Auxiliary State",
+      "description": "Kilo Code SQLite metadata across V1 (message/part), V2 (session_message/session_input/session_context_epoch), and event tables.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "db_channel": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Database channel/filename ('kilo.db', 'kilo-dev.db', etc.)."
+        },
+        "project_record": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Row from project / project_directory tables."
+        },
+        "v1_raw_messages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Raw V1 message rows preserved alongside V2 dual-writes."
+        },
+        "v1_raw_parts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Raw V1 part rows preserved alongside V2 dual-writes."
+        },
+        "v2_context_epoch": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Row from session_context_epoch table."
+        },
+        "pending_inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Queued/steered rows from session_input table."
+        },
+        "event_sequence": {
+          "type": [
+            "object",
+            "integer",
+            "null"
+          ],
+          "description": "Row or sequence counter from event_sequence table."
+        },
+        "raw_events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "description": "Raw rows from event table."
+        },
+        "legacy_source_format": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pre-SQLite legacy origin ('vscode_tasks_json', 'opencode_json_tree', or null)."
+        }
+      }
+    },
+    "ExtHarnessStateMap": {
+      "$dynamicAnchor": "extHarnessStateMap",
+      "description": "Dynamic extension hook for user-defined harness_state entries. Override via $dynamicAnchor in a composed schema to strictly type custom harness_state keys.",
+      "patternProperties": {
+        "^(?:x-[a-z0-9]+(?:-[a-z0-9]+)*|[a-z][a-z0-9-]*(?:\\.[a-z0-9-]+)+:[a-z0-9]+(?:-[a-z0-9]+)*)$": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "HarnessStateMap": {
+      "title": "Harness-Specific Auxiliary State Map",
+      "description": "Strictly typed container keyed by harness name preserving SQLite index tables, protobuf blobs, raw dual-write rows, and coordinator snapshots outside the canonical timeline.",
+      "type": "object",
+      "properties": {
+        "codex": {
+          "$ref": "#/$defs/CodexHarnessState"
+        },
+        "claude-code": {
+          "$ref": "#/$defs/ClaudeCodeHarnessState"
+        },
+        "agy": {
+          "$ref": "#/$defs/AgyHarnessState"
+        },
+        "pi": {
+          "$ref": "#/$defs/PiHarnessState"
+        },
+        "t3code": {
+          "$ref": "#/$defs/T3CodeHarnessState"
+        },
+        "strix": {
+          "$ref": "#/$defs/StrixHarnessState"
+        },
+        "kilo": {
+          "$ref": "#/$defs/KiloHarnessState"
+        },
+        "custom": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Extension map for custom or future harnesses."
+        }
+      },
+      "allOf": [
+        {
+          "$dynamicRef": "#extHarnessStateMap"
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ExtensionDeclaration": {
+      "title": "Extension Declaration",
+      "description": "In-document declaration of an active Agent Session extension or user-defined harness.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version"
+      ],
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Semantic version of the declared extension."
+        },
+        "schema": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri-reference",
+          "description": "Optional URI of the extension's JSON Schema (composed session schema or fragment)."
+        },
+        "manifest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri-reference",
+          "description": "Optional URI of the extension's HarnessExtensionManifest JSON file."
+        },
+        "required": {
+          "type": "boolean",
+          "default": false,
+          "description": "If true, unaware tools MUST reject rather than silently dropping extension semantics; if false, unaware tools may preserve/tunnel opaquely."
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Optional human-readable description of the extension."
+        },
+        "config": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Optional extension-specific declaration metadata."
+        }
+      }
+    },
+    "ExtensionDeclarationMap": {
+      "title": "Extension Declaration Map",
+      "description": "Map of namespaced extension harness IDs to their in-document ExtensionDeclaration.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/ExtensionHarnessName"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/ExtensionDeclaration"
+      }
+    },
+    "ExtensionStorageHint": {
+      "title": "Extension Storage Hint",
+      "description": "Native storage format and location hints for a user-defined harness.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "jsonl",
+            "json",
+            "sqlite",
+            "protobuf",
+            "multi_file",
+            "custom"
+          ],
+          "description": "Primary native persistence mechanism."
+        },
+        "discovery_paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Typical filesystem locations or globs for session discovery."
+        },
+        "file_extensions": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Native file extensions (e.g. '.vscdb', '.jsonl')."
+        }
+      }
+    },
+    "ExtensionCapabilities": {
+      "title": "Extension Capabilities",
+      "description": "Declared structural capabilities of a user-defined harness for lowering and synchronization.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "topology",
+        "supports_subagents",
+        "supports_tunneling",
+        "supports_append_only_tail",
+        "destructive_compaction"
+      ],
+      "properties": {
+        "topology": {
+          "type": "string",
+          "enum": [
+            "linear",
+            "tree",
+            "dag",
+            "orchestration_graph"
+          ],
+          "description": "Native entry graph topology."
+        },
+        "supports_subagents": {
+          "type": "boolean",
+          "description": "Whether the harness persists nested subagent streams."
+        },
+        "supports_tunneling": {
+          "type": "boolean",
+          "description": "Whether the harness offers non-LLM-visible persistence suitable for TunnelEnvelope."
+        },
+        "tunnel_mechanism": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Native carrier used for tunneling if supports_tunneling is true."
+        },
+        "supports_append_only_tail": {
+          "type": "boolean",
+          "description": "Whether delta sync can tail monotonically by byte offset or sequence ID."
+        },
+        "destructive_compaction": {
+          "type": "boolean",
+          "description": "Whether compaction rewrites native history in place."
+        },
+        "supports_checkpoints": {
+          "type": "boolean",
+          "description": "Whether workspace file snapshots/checkpoints are recorded."
+        },
+        "supports_reasoning_blocks": {
+          "type": "boolean",
+          "description": "Whether reasoning/thinking blocks are persisted natively."
+        }
+      }
+    },
+    "ExtensionSchemas": {
+      "title": "Extension Schema Registry",
+      "description": "Static composed schema URIs and embedded Draft 2020-12 payload sub-schemas meta-validated against Draft 2020-12.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "composed_session_schema_uri": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri-reference",
+          "description": "URI of the composed session schema overriding Agent Session $dynamicAnchor hooks."
+        },
+        "composed_stream_schema_uri": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri-reference",
+          "description": "URI of the composed JSONL stream schema overriding stream $dynamicAnchor hooks."
+        },
+        "harness_state": {
+          "$ref": "https://json-schema.org/draft/2020-12/schema",
+          "description": "Embedded Draft 2020-12 JSON Schema validating harness_state[harness_id]."
+        },
+        "custom_entries": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "https://json-schema.org/draft/2020-12/schema"
+          },
+          "description": "Map of namespaced custom_type -> Draft 2020-12 schema for CustomEntry.data."
+        },
+        "opaque_blocks": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "https://json-schema.org/draft/2020-12/schema"
+          },
+          "description": "Map of native_type -> Draft 2020-12 schema for ProviderOpaqueBlock.payload."
+        }
+      }
+    },
+    "ExtensionToolMapping": {
+      "title": "Extension Tool Mapping",
+      "description": "Bidirectional alias table mapping native harness tool names to CanonicalToolName values.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "canonical_to_native": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/CanonicalToolName"
+          },
+          "additionalProperties": {
+            "oneOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            ]
+          },
+          "description": "Map from canonical_tool (built-in or namespaced) to native tool name(s)."
+        },
+        "native_to_canonical": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/CanonicalToolName"
+          },
+          "description": "Map from native harness tool name to CanonicalToolName."
+        }
+      }
+    },
+    "ExtensionDegradationDefinition": {
+      "title": "Extension Degradation Definition",
+      "description": "Custom FidelityReport degradation code registered by a harness extension.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "description"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^X_[A-Z0-9]+(?:_[A-Z0-9]+)*$",
+          "description": "Extension-namespaced degradation code matching ^X_[A-Z0-9]+(?:_[A-Z0-9]+)*$."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Human-readable semantics of the degradation."
+        },
+        "default_severity": {
+          "type": "string",
+          "enum": [
+            "info",
+            "warning",
+            "lossy"
+          ],
+          "description": "Default fidelity severity classification."
+        }
+      }
+    },
+    "ExtensionDeclarativeMapping": {
+      "title": "Extension Declarative Mapping Reference",
+      "description": "Optional reference or inline specification for declarative transformation engines such as crossmap.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "engine",
+        "direction",
+        "scope"
+      ],
+      "properties": {
+        "engine": {
+          "type": "string",
+          "enum": [
+            "crossmap",
+            "jsonata",
+            "jq",
+            "custom"
+          ],
+          "description": "Declarative transformation engine identifier."
+        },
+        "direction": {
+          "type": "string",
+          "enum": [
+            "bidirectional",
+            "import",
+            "export"
+          ],
+          "description": "Supported mapping direction."
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "session",
+            "entry",
+            "harness_state",
+            "tool_call"
+          ],
+          "description": "Agent Session structural scope covered by this mapping."
+        },
+        "spec_uri": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri-reference",
+          "description": "URI to external mapping specification (e.g. a *.crosswalk.json file)."
+        },
+        "spec_inline": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": true,
+          "description": "Optional inline mapping specification document."
+        },
+        "notes": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Notes on constraints or parts still requiring native adapter code."
+        }
+      }
+    },
+    "HarnessExtensionManifest": {
+      "title": "Harness Extension Manifest",
+      "description": "Declarative JSON descriptor registering a user-defined agent harness, its capabilities, typed sub-schemas, tool aliases, degradation codes, and optional declarative mappings.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest_version",
+        "spec_version",
+        "harness_id",
+        "version",
+        "display_name",
+        "capabilities"
+      ],
+      "properties": {
+        "$schema": {
+          "type": "string",
+          "format": "uri-reference",
+          "minLength": 1,
+          "description": "Optional JSON Schema URI for validating this manifest."
+        },
+        "manifest_version": {
+          "const": "1.0.0",
+          "description": "Semantic version of the Agent Session Extension Manifest format."
+        },
+        "spec_version": {
+          "const": "1.0.0",
+          "description": "Target Agent Session core specification version."
+        },
+        "harness_id": {
+          "$ref": "#/$defs/ExtensionHarnessName"
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Semantic version of this harness extension."
+        },
+        "display_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Human-readable name of the harness."
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Summary of the harness and extension behavior."
+        },
+        "homepage": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "uri",
+          "description": "Homepage or repository URL for the harness extension."
+        },
+        "storage": {
+          "$ref": "#/$defs/ExtensionStorageHint"
+        },
+        "capabilities": {
+          "$ref": "#/$defs/ExtensionCapabilities"
+        },
+        "schemas": {
+          "$ref": "#/$defs/ExtensionSchemas"
+        },
+        "tool_aliases": {
+          "$ref": "#/$defs/ExtensionToolMapping"
+        },
+        "degradation_codes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExtensionDegradationDefinition"
+          },
+          "description": "Custom X_* degradation codes defined by this extension."
+        },
+        "declarative_mappings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ExtensionDeclarativeMapping"
+          },
+          "description": "Optional declarative mapping specs (e.g. crossmap crosswalks) for JSON/JSONL records."
+        }
+      }
+    },
+    "DegradationNotice": {
+      "title": "Fidelity Degradation Notice",
+      "description": "Explicit warning recorded whenever cross-harness lowering drops, strips, folds, or flattens a construct.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "message"
+      ],
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/DegradationCode"
+        },
+        "entry_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Affected canonical entry ID if applicable."
+        },
+        "stream_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Affected stream ID if applicable."
+        },
+        "message": {
+          "type": "string",
+          "description": "Human-readable explanation of the semantic degradation."
+        }
+      }
+    },
+    "FidelityReport": {
+      "title": "Conversion Fidelity Report",
+      "description": "Audit summary indicating whether a conversion or round-trip was lossless or incurred semantic lowering degradations.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lossless",
+        "degradations"
+      ],
+      "properties": {
+        "source_harness": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/HarnessName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Source harness."
+        },
+        "target_harness": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/HarnessName"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Target harness."
+        },
+        "lossless": {
+          "type": "boolean",
+          "description": "True if full structural and raw round-trip fidelity was preserved (same_harness or tunneled)."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "same_harness",
+            "tunneled",
+            "semantic_lowered",
+            "delta_sync"
+          ],
+          "description": "Conversion/sync mode used."
+        },
+        "degradations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/DegradationNotice"
+          },
+          "description": "Ordered list of degradations encountered."
+        }
+      }
+    }
+  }
+}

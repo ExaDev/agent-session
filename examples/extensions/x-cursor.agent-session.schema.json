@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/agent-session/extensions/x-cursor.agent-session.schema.json",
+  "title": "Agent Session Format + x-cursor Extension v1.0.0",
+  "description": "Composed Draft 2020-12 session schema composing core agent-session.schema.json with strict validation for the x-cursor harness extension via $dynamicAnchor overrides.",
+  "$ref": "https://raw.githubusercontent.com/ExaDev/agent-session/main/schema/agent-session.schema.json",
+  "$defs": {
+    "CursorHarnessState": {
+      "title": "Cursor Harness Auxiliary State",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["workspace_storage_id", "composer_id", "state_vscdb_path"],
+      "properties": {
+        "workspace_storage_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Cursor workspaceStorage hash identifier."
+        },
+        "composer_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Cursor Composer session UUID."
+        },
+        "state_vscdb_path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Path to Cursor state.vscdb SQLite ItemTable database."
+        },
+        "global_storage_vscdb_path": {
+          "type": ["string", "null"],
+          "description": "Optional path to globalStorage/state.vscdb."
+        },
+        "is_agent_mode": {
+          "type": "boolean",
+          "description": "Whether Composer ran in Agent mode."
+        },
+        "bubble_headers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["bubble_id", "type"],
+            "properties": {
+              "bubble_id": {"type": "string", "minLength": 1},
+              "type": {"type": "integer", "enum": [1, 2]}
+            }
+          },
+          "description": "Ordered Cursor composerData.fullConversationHeadersOnly index."
+        }
+      }
+    },
+    "CursorCheckpointData": {
+      "title": "Cursor Composer Checkpoint Data",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["checkpoint_id", "bubble_id", "files"],
+      "properties": {
+        "checkpoint_id": {"type": "string", "minLength": 1},
+        "bubble_id": {"type": "string", "minLength": 1},
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["uri", "original_model_version"],
+            "properties": {
+              "uri": {"type": "string", "minLength": 1},
+              "original_model_version": {"type": "integer", "minimum": 0}
+            }
+          }
+        },
+        "git_status_dirty": {"type": "boolean"}
+      }
+    },
+    "CursorCodebaseContextPayload": {
+      "title": "Cursor Codebase Context Payload",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["chunk_count", "selected_files"],
+      "properties": {
+        "chunk_count": {"type": "integer", "minimum": 0},
+        "selected_files": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1}
+        },
+        "reranker": {"type": ["string", "null"]}
+      }
+    },
+    "ExtHarnessName": {
+      "$dynamicAnchor": "extHarnessName",
+      "const": "x-cursor"
+    },
+    "ExtCanonicalToolName": {
+      "$dynamicAnchor": "extCanonicalToolName",
+      "enum": ["x-cursor:composer_apply", "x-cursor:codebase_search"]
+    },
+    "ExtDegradationCode": {
+      "$dynamicAnchor": "extDegradationCode",
+      "enum": ["X_CURSOR_COMPOSER_TAB_DROPPED", "X_CURSOR_NOTEPAD_OMITTED"]
+    },
+    "ExtHarnessStateMap": {
+      "$dynamicAnchor": "extHarnessStateMap",
+      "properties": {
+        "x-cursor": {
+          "$ref": "https://example.com/agent-session/extensions/x-cursor.agent-session.schema.json#/$defs/CursorHarnessState"
+        }
+      }
+    },
+    "ExtCustomEntry": {
+      "$dynamicAnchor": "extCustomEntry",
+      "if": {
+        "properties": {
+          "custom_type": {"const": "x-cursor.composer_checkpoint.v1"}
+        },
+        "required": ["custom_type"]
+      },
+      "then": {
+        "required": ["data"],
+        "properties": {
+          "data": {
+            "$ref": "https://example.com/agent-session/extensions/x-cursor.agent-session.schema.json#/$defs/CursorCheckpointData"
+          }
+        }
+      }
+    },
+    "ExtOpaqueBlock": {
+      "$dynamicAnchor": "extOpaqueBlock",
+      "if": {
+        "properties": {
+          "provider": {"const": "x-cursor"},
+          "native_type": {"const": "codebase_context"}
+        },
+        "required": ["provider", "native_type"]
+      },
+      "then": {
+        "properties": {
+          "payload": {
+            "$ref": "https://example.com/agent-session/extensions/x-cursor.agent-session.schema.json#/$defs/CursorCodebaseContextPayload"
+          }
+        }
+      }
+    }
+  }
+}

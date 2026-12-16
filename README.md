@@ -1,0 +1,42 @@
+# agent-session
+
+Canonical **JSON Schema Draft 2020-12** intermediate representation (`v1.0.0`) for lossless round-trip conversion and single-mode bidirectional delta synchronization across AI coding and security agent harnesses — **Codex**, **Claude Code**, **Antigravity (AGY)**, **Pi**, **T3 Code**, **Strix**, **Kilo**, and user-defined extensions.
+
+---
+
+## Schemas & File Extensions
+
+| Artifact | File | `$id` / Schema Purpose | Recommended Glob |
+| :--- | :--- | :--- | :--- |
+| **Session Document** | [`schema/agent-session.schema.json`](schema/agent-session.schema.json) | Canonical session graph, entries, content blocks, `HarnessStateMap`, `TunnelEnvelope`, and extension definitions | `*.agent-session.json` |
+| **Stream Frames** | [`schema/agent-session-stream.schema.json`](schema/agent-session-stream.schema.json) | Append-only JSONL frame schema (`header`, `stream`, `entry`, `artifact`, `harness_state`, `cursor`, `tunnel_envelope`) | `*.agent-session.jsonl` |
+| **Extension Manifest** | [`schema/agent-session-extension.schema.json`](schema/agent-session-extension.schema.json) | Standalone schema for registering custom harnesses (`x-<slug>` / `<reverse.dns>:<slug>`), capabilities, embedded Draft 2020-12 schemas, tool aliases, and `crossmap` refs | `*.agent-session-ext.json` |
+
+---
+
+## Quick Usage
+
+Point any `*.agent-session.json` document at the core schema (or a user-composed `$dynamicAnchor` extension schema):
+
+```json
+{
+  "$schema": "https://raw.githubusercontent.com/ExaDev/agent-session/main/schema/agent-session.schema.json",
+  "spec_version": "1.0.0",
+  "session": {
+    "id": "as-example-01",
+    "created_at": "2026-12-16T10:00:00Z",
+    "workspace": { "cwd": "/workspace/project" },
+    "origin": { "harness": "codex" }
+  },
+  "streams": [{ "id": "main", "kind": "main" }],
+  "entries": []
+}
+```
+
+---
+
+## Documentation & Examples
+
+- **Full Specification:** [`SPEC.md`](SPEC.md) — covers graph/entry/content-block modeling, lossless tunneling (`agent-session.envelope.v1`), bidirectional `SyncCursor` delta sync, the 7-harness mapping matrix, cross-provider lowering degradation codes, and `$dynamicAnchor` + `HarnessExtensionManifest` extensibility.
+- **Core Examples:** [`examples/`](examples/) — validated sample sessions for all 7 built-in harnesses (`codex`, `claude-code`, `agy`, `pi`, `t3code`, `strix`, `kilo`), a multi-harness delta-sync example, and a 7-frame JSONL stream (`examples/session-stream.agent-session.jsonl`).
+- **Extension Example:** [`examples/extensions/`](examples/extensions/) — complete `x-cursor` proof showing a standalone `*.agent-session-ext.json` manifest, composed `$dynamicAnchor` session/stream schemas, and validated `x-cursor` session and JSONL stream examples.
