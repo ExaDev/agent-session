@@ -6,6 +6,7 @@ members = [
     "crates/agent-session-mapper",
     "crates/agent-session-codecs",
     "crates/agent-session-store",
+    "crates/agent-session-adapters",
 ]
 
 [workspace.package]
@@ -22,6 +23,7 @@ agent-session-core = { path = "crates/agent-session-core", version = "0.1.0" }
 agent-session-mapper = { path = "crates/agent-session-mapper", version = "0.1.0" }
 agent-session-codecs = { path = "crates/agent-session-codecs", version = "0.1.0" }
 agent-session-store = { path = "crates/agent-session-store", version = "0.1.0" }
+agent-session-adapters = { path = "crates/agent-session-adapters", version = "0.1.0" }
 base64 = "0.22"
 # Temporary exact-rev git pin on ExaDev/crossmap main (a8e814b) until 0.13.0 publishes to crates.io.
 crossmap = { version = "0.12.5", git = "https://github.com/ExaDev/crossmap.git", rev = "a8e814b68ab028db29ac33a4451b6e53f8cb9551" }

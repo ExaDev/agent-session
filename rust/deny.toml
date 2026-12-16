@@ -26,7 +26,7 @@ skip = [
 ]
 deny = [
     { crate = "tokio", reason = "Async runtime is restricted to native host/MCP crates, never Tier-1 sans-I/O crates." },
-    { crate = "rusqlite", wrappers = ["agent-session-store"], reason = "SQLite native C bindings belong solely in Tier-2 native storage crates." },
+    { crate = "rusqlite", wrappers = ["agent-session-store", "agent-session-adapters"], reason = "SQLite native C bindings belong solely in Tier-2 native storage crates." },
     { crate = "reqwest", reason = "Implicit HTTP networking is forbidden in core sans-I/O crates." },
     { crate = "ureq", reason = "Implicit HTTP networking is forbidden in core sans-I/O crates." },
     { crate = "hyper", reason = "HTTP networking is forbidden in Tier-1 sans-I/O crates." },
