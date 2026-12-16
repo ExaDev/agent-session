@@ -45,6 +45,12 @@ impl EnvSnapshot {
         self
     }
 
+    /// Returns the non-empty value bound to `key`, if present.
+    #[must_use]
+    pub fn get(&self, key: &str) -> Option<&str> {
+        self.get_non_empty(key)
+    }
+
     fn get_non_empty(&self, key: &str) -> Option<&str> {
         self.vars
             .get(key)

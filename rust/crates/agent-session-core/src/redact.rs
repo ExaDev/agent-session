@@ -279,15 +279,31 @@ impl Redactor {
                         summary.crypto_reasoning_stripped += 1;
                     }
                 }
-                if options.strip_raw_origins
-                    && map.contains_key("harness")
-                    && (map.contains_key("raw") || map.contains_key("raw_protobuf_b64"))
-                {
+                if options.strip_raw_origins && map.contains_key("harness") {
                     if map.remove("raw").is_some() {
                         summary.raw_origins_stripped += 1;
                     }
                     if map.remove("raw_protobuf_b64").is_some() {
                         summary.raw_origins_stripped += 1;
+                    }
+                    if let Some(Value::Object(extra)) = map.get_mut("extra_fields") {
+                        if extra.remove("raw_line").is_some() {
+                            summary.raw_origins_stripped += 1;
+                        }
+                        if extra.is_empty() {
+                            map.remove("extra_fields");
+                        }
+                    }
+                }
+                if options.strip_raw_origins {
+                    for raw_key in [
+                        "exact_main_lines",
+                        "raw_line_archive",
+                        "raw_summary_protobuf_b64",
+                    ] {
+                        if map.remove(raw_key).is_some() {
+                            summary.raw_origins_stripped += 1;
+                        }
                     }
                 }
                 for val in map.values_mut() {

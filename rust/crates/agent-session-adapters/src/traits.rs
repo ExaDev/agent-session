@@ -173,9 +173,18 @@ pub trait HarnessAdapter: CustomAdapter {}
 impl<T: CustomAdapter + ?Sized> HarnessAdapter for T {}
 
 /// Registry managing built-in harness adapters and user-supplied [`CustomAdapter`] plugins.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct AdapterRegistry {
     adapters: BTreeMap<HarnessName, Arc<dyn CustomAdapter>>,
+}
+
+impl std::fmt::Debug for AdapterRegistry {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let harnesses: Vec<&str> = self.adapters.keys().map(HarnessName::as_str).collect();
+        f.debug_struct("AdapterRegistry")
+            .field("harnesses", &harnesses)
+            .finish()
+    }
 }
 
 impl AdapterRegistry {
