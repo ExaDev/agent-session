@@ -13,9 +13,42 @@ pub mod ts_types;
 use crate::core_api::{CoreSessionRegistry, CoreStreamDecoder, WasmErrorEnvelope};
 use agent_session_schema::{Error, ErrorKind};
 use serde::Serialize;
+use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
 
+thread_local! {
+    static ERROR_CLASS: RefCell<Option<js_sys::Function>> = const { RefCell::new(None) };
+}
+
+/// Registers the JS `AgentSessionError` class injected by `wasm-npm`'s generated `index.js`.
+#[wasm_bindgen(js_name = registerErrorClasses)]
+pub fn register_error_classes(agent_session_error: js_sys::Function) {
+    ERROR_CLASS.with(|cell| {
+        *cell.borrow_mut() = Some(agent_session_error);
+    });
+}
+
 fn build_js_error(envelope: &WasmErrorEnvelope) -> JsValue {
+    let kind_str = serde_json::to_value(envelope.kind)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_owned))
+        .unwrap_or_else(|| "codec_error".to_owned());
+
+    if let Some(ctor) = ERROR_CLASS.with(|cell| cell.borrow().clone()) {
+        let args = js_sys::Array::new();
+        args.push(&JsValue::from_str(&envelope.message));
+        args.push(&JsValue::from_str(&envelope.code));
+        args.push(&JsValue::from_str(&kind_str));
+        args.push(&JsValue::from_bool(envelope.recoverable));
+        match &envelope.path {
+            Some(path) => args.push(&JsValue::from_str(path)),
+            None => args.push(&JsValue::UNDEFINED),
+        };
+        if let Ok(instance) = js_sys::Reflect::construct(&ctor, &args) {
+            return instance;
+        }
+    }
+
     let json = envelope.to_json_string();
     let js_err = js_sys::Error::new(&json);
     let obj: &JsValue = js_err.as_ref();
@@ -24,15 +57,11 @@ fn build_js_error(envelope: &WasmErrorEnvelope) -> JsValue {
         &JsValue::from_str("code"),
         &JsValue::from_str(&envelope.code),
     );
-    if let Ok(kind_val) = serde_json::to_value(envelope.kind)
-        && let Some(kind_str) = kind_val.as_str()
-    {
-        let _ = js_sys::Reflect::set(
-            obj,
-            &JsValue::from_str("kind"),
-            &JsValue::from_str(kind_str),
-        );
-    }
+    let _ = js_sys::Reflect::set(
+        obj,
+        &JsValue::from_str("kind"),
+        &JsValue::from_str(&kind_str),
+    );
     let _ = js_sys::Reflect::set(
         obj,
         &JsValue::from_str("recoverable"),

@@ -13,6 +13,9 @@ members = [
     "crates/agent-session-tui",
     "crates/agent-session-cli",
     "bindings/agent-session-wasm",
+    "bindings/agent-session-napi",
+    "bindings/agent-session-py",
+    "xtask",
 ]
 
 [workspace.package]
@@ -45,6 +48,10 @@ ratatui = { version = "0.30.2", default-features = false, features = ["crossterm
 fs2 = "0.4"
 js-sys = { version = "=0.3.106", default-features = false }
 jsonschema = { version = "0.66.1", default-features = false }
+napi = { version = "3.17", default-features = false, features = ["napi8", "serde-json", "dyn-symbols"] }
+napi-build = "2.7"
+napi-derive = "3.8"
+pyo3 = { version = "0.30.1", features = ["abi3-py311"] }
 regex = "1"
 rusqlite = { version = "0.39", features = ["bundled"] }
 serde = { version = "1", default-features = false, features = ["derive", "std"] }
@@ -53,6 +60,7 @@ sha2 = "0.10"
 trilean-eval = "3.9.0"
 trilean-json-shape = "3.9.0"
 wasm-bindgen = "=0.2.129"
+wasm-npm = { git = "https://github.com/ExaDev/trilean.git", rev = "94dabe6e8bf7ba5aaed9d7b541cb9b3de605e4e0" }
 zstd = "0.13"
 
 [workspace.lints.rust]

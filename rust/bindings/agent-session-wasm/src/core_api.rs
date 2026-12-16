@@ -62,7 +62,7 @@ impl WasmErrorEnvelope {
     #[must_use]
     pub fn to_json_string(&self) -> String {
         serde_json::to_string(self).unwrap_or_else(|_| {
-            r#"{"code":"SERIALIZE_ERROR","kind":"CodecError","message":"failed serializing error envelope","recoverable":false}"#.to_owned()
+            r#"{"code":"SERIALIZE_ERROR","kind":"codec_error","message":"failed serializing error envelope","recoverable":false}"#.to_owned()
         })
     }
 }
@@ -240,6 +240,42 @@ impl From<HandoffOptionsDto> for HandoffOptions {
         }
         if let Some(inc) = dto.include_reasoning {
             opts.include_reasoning = inc;
+        }
+        opts
+    }
+}
+
+/// JSON-deserializable mirror of [`RedactOptions`] with optional fields matching TS types.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct RedactOptionsDto {
+    /// Scrub API keys, tokens, PEM private keys, and custom bundle rules.
+    #[serde(default)]
+    pub redact_secrets: Option<bool>,
+    /// Normalize `/home/<user>` and `/Users/<user>` segments to `/home/<redacted>`.
+    #[serde(default)]
+    pub redact_home_paths: Option<bool>,
+    /// Strip cryptographic reasoning `signature`, `encrypted_content`, and `raw_thinking` blocks.
+    #[serde(default)]
+    pub strip_crypto_reasoning: Option<bool>,
+    /// Clear verbatim `origin.raw` and `origin.raw_protobuf_b64` carrier payloads for safe sharing.
+    #[serde(default)]
+    pub strip_raw_origins: Option<bool>,
+}
+
+impl From<RedactOptionsDto> for RedactOptions {
+    fn from(dto: RedactOptionsDto) -> Self {
+        let mut opts = Self::default();
+        if let Some(v) = dto.redact_secrets {
+            opts.redact_secrets = v;
+        }
+        if let Some(v) = dto.redact_home_paths {
+            opts.redact_home_paths = v;
+        }
+        if let Some(v) = dto.strip_crypto_reasoning {
+            opts.strip_crypto_reasoning = v;
+        }
+        if let Some(v) = dto.strip_raw_origins {
+            opts.strip_raw_origins = v;
         }
         opts
     }
@@ -1382,12 +1418,13 @@ fn parse_handoff_options(opts_json: Option<&str>) -> Result<HandoffOptions, Erro
 fn parse_redact_options(opts_json: Option<&str>) -> Result<RedactOptions, Error> {
     match opts_json {
         Some(s) if !s.trim().is_empty() && s.trim() != "null" => {
-            serde_json::from_str::<RedactOptions>(s).map_err(|err| {
+            let dto = serde_json::from_str::<RedactOptionsDto>(s).map_err(|err| {
                 Error::validation(
                     "INVALID_REDACT_OPTIONS",
                     format!("invalid RedactOptions JSON: {err}"),
                 )
-            })
+            })?;
+            Ok(RedactOptions::from(dto))
         }
         _ => Ok(RedactOptions::default()),
     }

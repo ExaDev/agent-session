@@ -5,15 +5,15 @@ use wasm_bindgen::prelude::wasm_bindgen;
 #[wasm_bindgen(typescript_custom_section)]
 const AGENT_SESSION_TS_DEFS: &str = r#"
 export type ErrorKind =
-  | "ValidationError"
-  | "CodecError"
-  | "RequiredExtensionRefusal"
-  | "StrictLosslessRefusal"
-  | "ConflictError"
-  | "LockContentionDeferred"
-  | "IoError"
-  | "IntegrityMismatchError"
-  | "ResourceLimitExceeded";
+  | "validation_error"
+  | "codec_error"
+  | "required_extension_refusal"
+  | "strict_lossless_refusal"
+  | "conflict_error"
+  | "lock_contention_deferred"
+  | "io_error"
+  | "integrity_mismatch_error"
+  | "resource_limit_exceeded";
 
 export interface AgentSessionErrorEnvelope {
   code: string;
