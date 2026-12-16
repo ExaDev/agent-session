@@ -1,0 +1,37 @@
+[package]
+name = "agent-session"
+description = "Public Rust library facade for lossless cross-harness Agent Session conversion, single-mode bidirectional delta sync, Draft 2020-12/$dynamicRef validation, redaction, and read-only MCP recall."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["native"]
+portable = []
+native = [
+    "portable",
+    "dep:agent-session-store",
+    "dep:agent-session-adapters",
+    "dep:agent-session-sync",
+]
+watch = ["native"]
+mcp-embed = ["native", "dep:agent-session-mcp"]
+
+[dependencies]
+agent-session-schema = { workspace = true }
+agent-session-core = { workspace = true }
+agent-session-mapper = { workspace = true }
+agent-session-codecs = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+agent-session-store = { workspace = true, optional = true }
+agent-session-adapters = { workspace = true, optional = true }
+agent-session-sync = { workspace = true, optional = true }
+agent-session-mcp = { workspace = true, optional = true }

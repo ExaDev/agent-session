@@ -79,6 +79,7 @@ pub struct RedactionSummary {
     pub matched_rule_ids: Vec<String>,
 }
 
+#[derive(Debug, Clone)]
 struct CompiledRule {
     id: String,
     regex: Regex,
@@ -86,6 +87,7 @@ struct CompiledRule {
 }
 
 /// Pluggable sanitizer scrubbing secrets, paths, and cryptographic blocks cleanly.
+#[derive(Debug, Clone)]
 pub struct Redactor {
     rules: Vec<CompiledRule>,
     home_path_regex: Option<Regex>,
