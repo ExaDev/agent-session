@@ -1,0 +1,20 @@
+[package]
+name = "agent-session-adapters"
+description = "Tier-2 native OS discovery, filesystem/zstd/SQLite WAL adapters, and CustomAdapter extensibility for Agent Session"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+agent-session-codecs.workspace = true
+agent-session-core.workspace = true
+agent-session-schema.workspace = true
+agent-session-store.workspace = true
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
