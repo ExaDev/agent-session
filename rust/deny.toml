@@ -9,6 +9,7 @@ unused-allowed-license = "deny"
 allow = [
     "Apache-2.0",
     "BSD-2-Clause",
+    "BSD-3-Clause",
     "MIT",
     "MIT-0",
     "Unicode-3.0",
@@ -20,15 +21,16 @@ multiple-versions = "deny"
 wildcards = "deny"
 allow-wildcard-paths = true
 skip = [
+    { crate = "hashbrown@0.16.1", reason = "Required by hashlink/rusqlite 0.39 while referencing 0.66.1 uses hashbrown 0.17.2" },
     { crate = "syn@2.0.119", reason = "Required by strum_macros 0.28 via jsonschema 0.66.1 while serde_derive/ref-cast-impl/wasm-bindgen-macro-support use syn 3.0.10" },
 ]
 deny = [
     { crate = "tokio", reason = "Async runtime is restricted to native host/MCP crates, never Tier-1 sans-I/O crates." },
-    { crate = "rusqlite", reason = "SQLite native C bindings belong solely in Tier-2 native storage crates." },
+    { crate = "rusqlite", wrappers = ["agent-session-store"], reason = "SQLite native C bindings belong solely in Tier-2 native storage crates." },
     { crate = "reqwest", reason = "Implicit HTTP networking is forbidden in core sans-I/O crates." },
     { crate = "ureq", reason = "Implicit HTTP networking is forbidden in core sans-I/O crates." },
     { crate = "hyper", reason = "HTTP networking is forbidden in Tier-1 sans-I/O crates." },
-    { crate = "fs2", reason = "OS filesystem locks belong solely in Tier-2 agent-session-store." },
+    { crate = "fs2", wrappers = ["agent-session-store"], reason = "OS filesystem locks belong solely in Tier-2 agent-session-store." },
     { crate = "notify", reason = "OS filesystem watchers belong solely in Tier-2 agent-session-store / watch crates." },
 ]
 

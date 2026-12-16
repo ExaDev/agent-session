@@ -4,6 +4,7 @@ members = [
     "crates/agent-session-schema",
     "crates/agent-session-core",
     "crates/agent-session-mapper",
+    "crates/agent-session-store",
 ]
 
 [workspace.package]
@@ -18,17 +19,21 @@ homepage = "https://github.com/ExaDev/agent-session"
 agent-session-schema = { path = "crates/agent-session-schema", version = "0.1.0" }
 agent-session-core = { path = "crates/agent-session-core", version = "0.1.0" }
 agent-session-mapper = { path = "crates/agent-session-mapper", version = "0.1.0" }
+agent-session-store = { path = "crates/agent-session-store", version = "0.1.0" }
 base64 = "0.22"
 # Temporary exact-rev git pin on ExaDev/crossmap main (a8e814b) until 0.13.0 publishes to crates.io.
 crossmap = { version = "0.12.5", git = "https://github.com/ExaDev/crossmap.git", rev = "a8e814b68ab028db29ac33a4451b6e53f8cb9551" }
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+fs2 = "0.4"
 jsonschema = { version = "0.66.1", default-features = false }
 regex = "1"
+rusqlite = { version = "0.39", features = ["bundled"] }
 serde = { version = "1", default-features = false, features = ["derive", "std"] }
 serde_json = { version = "1", features = ["float_roundtrip", "raw_value"] }
 sha2 = "0.10"
 trilean-eval = "3.9.0"
 trilean-json-shape = "3.9.0"
+zstd = "0.13"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
