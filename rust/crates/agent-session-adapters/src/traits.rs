@@ -109,6 +109,8 @@ pub struct AdapterWriteOptions {
     pub lock_wait: Duration,
     /// Automatically prunes old finalized backups per `retention_policy` after commit.
     pub prune_backups: bool,
+    /// Set by batch orchestrators already holding exclusive locks and a batch backup journal.
+    pub externally_coordinated: bool,
 }
 
 impl AdapterWriteOptions {
@@ -121,6 +123,7 @@ impl AdapterWriteOptions {
             create_backup: true,
             lock_wait: Duration::from_millis(250),
             prune_backups: true,
+            externally_coordinated: false,
         }
     }
 }
@@ -286,15 +289,18 @@ pub fn commit_atomic_files(
     ctx: &AdapterContext,
 ) -> Result<AdapterWriteOutcome, Error> {
     let target_paths: Vec<PathBuf> = files.iter().map(|(p, _)| p.clone()).collect();
-    ctx.lock_backup.check_dirty_journals(&target_paths)?;
-
     let unique_sorted_paths: BTreeSet<PathBuf> = target_paths.iter().cloned().collect();
-    let mut guards: Vec<Box<dyn LockGuard>> = Vec::with_capacity(unique_sorted_paths.len());
-    for path in &unique_sorted_paths {
-        guards.push(
-            ctx.lock_backup
-                .acquire_lock(session_id, path, opts.lock_wait)?,
-        );
+    let mut guards: Vec<Box<dyn LockGuard>> = Vec::new();
+    let mut backup_id = None;
+
+    if !opts.externally_coordinated {
+        ctx.lock_backup.check_dirty_journals(&target_paths)?;
+        for path in &unique_sorted_paths {
+            guards.push(
+                ctx.lock_backup
+                    .acquire_lock(session_id, path, opts.lock_wait)?,
+            );
+        }
     }
 
     if opts.dry_run {
@@ -307,7 +313,7 @@ pub fn commit_atomic_files(
         });
     }
 
-    let backup_id = if opts.create_backup && !unique_sorted_paths.is_empty() {
+    if !opts.externally_coordinated && opts.create_backup && !unique_sorted_paths.is_empty() {
         let specs: Vec<BackupTargetSpec> = unique_sorted_paths
             .iter()
             .map(|p| BackupTargetSpec {
@@ -321,10 +327,8 @@ pub fn commit_atomic_files(
             specs,
             false,
         ))?;
-        Some(rec.backup_id)
-    } else {
-        None
-    };
+        backup_id = Some(rec.backup_id);
+    }
 
     for (path, bytes) in files {
         if let Err(err) = ctx.storage.write_atomic(path, bytes) {
@@ -381,15 +385,18 @@ where
     for (p, _) in sidecars {
         target_paths.push(p.clone());
     }
-    ctx.lock_backup.check_dirty_journals(&target_paths)?;
-
     let unique_sorted_paths: BTreeSet<PathBuf> = target_paths.iter().cloned().collect();
-    let mut guards: Vec<Box<dyn LockGuard>> = Vec::with_capacity(unique_sorted_paths.len());
-    for path in &unique_sorted_paths {
-        guards.push(
-            ctx.lock_backup
-                .acquire_lock(session_id, path, opts.lock_wait)?,
-        );
+    let mut guards: Vec<Box<dyn LockGuard>> = Vec::new();
+    let mut backup_id = None;
+
+    if !opts.externally_coordinated {
+        ctx.lock_backup.check_dirty_journals(&target_paths)?;
+        for path in &unique_sorted_paths {
+            guards.push(
+                ctx.lock_backup
+                    .acquire_lock(session_id, path, opts.lock_wait)?,
+            );
+        }
     }
 
     if opts.dry_run {
@@ -402,7 +409,7 @@ where
         });
     }
 
-    let backup_id = if opts.create_backup {
+    if !opts.externally_coordinated && opts.create_backup {
         let specs: Vec<BackupTargetSpec> = unique_sorted_paths
             .iter()
             .map(|p| BackupTargetSpec {
@@ -416,10 +423,8 @@ where
             specs,
             false,
         ))?;
-        Some(rec.backup_id)
-    } else {
-        None
-    };
+        backup_id = Some(rec.backup_id);
+    }
 
     if let Some(parent) = db_path.parent() {
         ctx.storage.create_dir_all(parent)?;
