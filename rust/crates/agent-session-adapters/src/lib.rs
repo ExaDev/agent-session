@@ -3,17 +3,25 @@
 
 #![forbid(unsafe_code)]
 
+pub mod agy;
 pub mod claude_code;
 pub mod codex;
+pub mod kilo;
 pub mod pi;
+pub mod strix;
+pub mod t3code;
 pub mod traits;
 
+pub use agy::AgyAdapter;
 pub use claude_code::ClaudeCodeAdapter;
 pub use codex::CodexAdapter;
+pub use kilo::KiloAdapter;
 pub use pi::PiAdapter;
+pub use strix::{StrixAdapter, read_strix_fingerprint};
+pub use t3code::T3CodeAdapter;
 pub use traits::{
     AdapterContext, AdapterRegistry, AdapterWriteOptions, AdapterWriteOutcome, CustomAdapter,
-    DiscoveredSession, HarnessAdapter, commit_atomic_files,
+    DiscoveredSession, HarnessAdapter, commit_atomic_files, commit_sqlite_and_sidecars,
 };
 
 #[cfg(test)]
@@ -325,5 +333,339 @@ mod tests {
             .unwrap();
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].harness, h);
+    }
+
+    #[test]
+    fn agy_pb_brain_annotations_and_transcript_full_round_trip() {
+        use agent_session_codecs::{AgyBrainArtifact, AgyNativeBundle, AgyStepRecord, decode_agy};
+        use agent_session_schema::SessionEntry;
+
+        let dir = TempDir::new("agy-adapter");
+        let ctx = AdapterContext::os_default(dir.path.join("state"));
+        let adapter = AgyAdapter;
+
+        let step0_wire = vec![0x08, 0x00, 0x12, 0x03, b'a', b'g', b'y'];
+        let bundle = AgyNativeBundle {
+            conversation_id: Some("conv-42".to_owned()),
+            cwd: Some("/workspace/demo".to_owned()),
+            surface: Some("cli".to_owned()),
+            raw_summary_protobuf: Some(vec![0x08, 0x00]),
+            annotation_title_pbtxt: Some("title: \"AGY Test\"".to_owned()),
+            has_truncated_mirror: true,
+            steps: vec![AgyStepRecord {
+                step_index: 0,
+                native_id: Some("0".to_owned()),
+                step_type: "USER_INPUT".to_owned(),
+                timestamp: Some("2026-12-01T10:00:00Z".to_owned()),
+                raw_protobuf: step0_wire.clone(),
+                payload: Some(
+                    json!({ "text": "truncated input" })
+                        .as_object()
+                        .unwrap()
+                        .clone(),
+                ),
+                transcript_full_override: Some(json!("untruncated input")),
+                ..Default::default()
+            }],
+            brain_artifacts: vec![AgyBrainArtifact {
+                id: "art-plan".to_owned(),
+                relative_path: "brain/conv-42/implementation_plan.md".to_owned(),
+                artifact_type: Some("ARTIFACT_TYPE_IMPLEMENTATION_PLAN".to_owned()),
+                content: "# Plan\nRun checks.".to_owned(),
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        let decoded_in = decode_agy(&bundle, &ctx.limits).unwrap();
+        let pb_target = dir.path.join("app_data/conversations/conv-42.pb");
+        let opts = AdapterWriteOptions::new(HarnessName::Builtin(BuiltinHarness::Agy));
+        let outcome = adapter
+            .write(&decoded_in.session, &pb_target, &opts, &ctx)
+            .unwrap();
+        assert!(outcome.backup_id.is_some());
+
+        let discovered = adapter
+            .discover(&[dir.path.join("app_data")], &ctx)
+            .unwrap();
+        assert_eq!(discovered.len(), 1);
+        assert_eq!(discovered[0].native_session_id, "conv-42");
+
+        let read_back = adapter.read(&pb_target, &ctx).unwrap();
+        assert_eq!(
+            read_back
+                .session
+                .harness_state
+                .as_ref()
+                .unwrap()
+                .agy
+                .as_ref()
+                .unwrap()
+                .annotation_title_pbtxt
+                .as_deref(),
+            Some("title: \"AGY Test\"")
+        );
+        assert_eq!(
+            read_back.session.entries[0]
+                .base()
+                .annotations
+                .as_ref()
+                .unwrap()
+                .get("resolved_from_transcript_full"),
+            Some(&json!(true))
+        );
+        if let SessionEntry::UserMessage(u) = &read_back.session.entries[0] {
+            let txt = match &u.content[0] {
+                agent_session_schema::ContentBlock::Text(t) => t.text.as_str(),
+                _ => "",
+            };
+            assert_eq!(txt, "untruncated input");
+        } else {
+            panic!("expected UserMessage");
+        }
+        assert!(
+            read_back
+                .session
+                .artifacts
+                .as_ref()
+                .unwrap()
+                .iter()
+                .any(|a| a.kind == "brain_markdown")
+        );
+    }
+
+    #[test]
+    fn t3code_and_kilo_sqlite_wal_adapters_round_trip() {
+        use agent_session_codecs::{
+            KiloNativeBundle, T3CodeNativeBundle, decode_kilo, decode_t3code,
+        };
+
+        let dir = TempDir::new("t3-kilo-sqlite");
+        let ctx = AdapterContext::os_default(dir.path.join("state"));
+
+        // T3 Code transactional WAL round-trip + _provider_threads deduplication.
+        let t3_bundle = T3CodeNativeBundle {
+            thread_id: Some("thr_wal_1".to_owned()),
+            cwd: Some("/repo".to_owned()),
+            db_schema_version: Some(149),
+            provider_threads: vec![
+                json!({ "provider": "codex", "provider_thread_id": "pt-1", "status": "running" })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+                json!({ "provider": "codex", "provider_thread_id": "pt-1", "status": "idle" })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ],
+            messages: vec![
+                json!({ "id": "m1", "role": "user", "text": "Verify WAL", "sequence": 1, "timestamp": "2026-12-01T00:00:00Z" })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ],
+            ..Default::default()
+        };
+        let t3_session = decode_t3code(&t3_bundle, &ctx.limits).unwrap().session;
+        let t3_db = dir.path.join("t3/statev2.sqlite");
+        let t3_adapter = T3CodeAdapter;
+        t3_adapter
+            .write(
+                &t3_session,
+                &t3_db,
+                &AdapterWriteOptions::new(HarnessName::Builtin(BuiltinHarness::T3Code)),
+                &ctx,
+            )
+            .unwrap();
+        let t3_found = t3_adapter.discover(&[dir.path.join("t3")], &ctx).unwrap();
+        assert_eq!(t3_found.len(), 1);
+        assert_eq!(t3_found[0].native_session_id, "thr_wal_1");
+        let t3_read = t3_adapter.read(&t3_db, &ctx).unwrap();
+        assert_eq!(
+            t3_read
+                .session
+                .session
+                .provider_bindings
+                .as_ref()
+                .unwrap()
+                .len(),
+            1
+        );
+        assert_eq!(t3_read.session.entries.len(), 1);
+
+        // Kilo V1+V2 dual-write SQLite WAL round-trip.
+        let kilo_bundle = KiloNativeBundle {
+            db_channel: Some("kilo.db".to_owned()),
+            native_session_id: Some("ses_wal_1".to_owned()),
+            cwd: Some("/billing".to_owned()),
+            v1_messages: vec![
+                json!({ "id": "m1", "timestamp": "2026-12-12T10:00:00Z", "data": { "role": "user", "text": "Pay" } })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ],
+            v2_events: vec![
+                json!({ "id": "e1", "message_id": "m1", "type": "user", "timestamp": "2026-12-12T10:00:00Z" })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ],
+            todos: vec![
+                json!({ "id": "td1", "status": "approved", "content": "Ship" })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ],
+            ..Default::default()
+        };
+        let kilo_session = decode_kilo(&kilo_bundle, &ctx.limits).unwrap().session;
+        let kilo_db = dir.path.join("kilo/kilo.db");
+        let kilo_adapter = KiloAdapter;
+        kilo_adapter
+            .write(
+                &kilo_session,
+                &kilo_db,
+                &AdapterWriteOptions::new(HarnessName::Builtin(BuiltinHarness::Kilo)),
+                &ctx,
+            )
+            .unwrap();
+        let kilo_read = kilo_adapter.read(&kilo_db, &ctx).unwrap();
+        assert_eq!(kilo_read.session.entries.len(), 2);
+        assert_eq!(
+            kilo_read
+                .session
+                .harness_state
+                .as_ref()
+                .unwrap()
+                .kilo
+                .as_ref()
+                .unwrap()
+                .raw_events
+                .as_ref()
+                .unwrap()
+                .len(),
+            1
+        );
+    }
+
+    #[test]
+    fn strix_db_coordinator_and_destructive_compaction_reset_simulation() {
+        use agent_session_codecs::{StrixMessageRow, StrixNativeBundle, decode_strix};
+        use agent_session_schema::NativeRowId;
+
+        let dir = TempDir::new("strix-adapter");
+        let ctx = AdapterContext::os_default(dir.path.join("state"));
+        let adapter = StrixAdapter;
+
+        let run_dir = dir.path.join("strix/run-1");
+        let db_path = run_dir.join("agents.db");
+
+        let mut parent_of = std::collections::BTreeMap::new();
+        parent_of.insert("agent-root".to_owned(), None);
+        parent_of.insert("agent-child".to_owned(), Some("agent-root".to_owned()));
+        let bundle_v1 = StrixNativeBundle {
+            run_name: Some("run-1".to_owned()),
+            cwd: Some("/target".to_owned()),
+            coordinator_snapshot: Some(agent_session_schema::StrixCoordinatorSnapshot {
+                parent_of: Some(parent_of.clone()),
+                ..Default::default()
+            }),
+            agent_messages: vec![
+                StrixMessageRow {
+                    id: 1,
+                    agent_id: "agent-root".to_owned(),
+                    seq: 0,
+                    role: "user".to_owned(),
+                    content: json!("Scan"),
+                    timestamp: Some("2026-12-10T10:00:00Z".to_owned()),
+                    native_type: Some("message:user".to_owned()),
+                    raw: None,
+                },
+                StrixMessageRow {
+                    id: 2,
+                    agent_id: "agent-child".to_owned(),
+                    seq: 1,
+                    role: "assistant".to_owned(),
+                    content: json!("Scanning"),
+                    timestamp: Some("2026-12-10T10:01:00Z".to_owned()),
+                    native_type: Some("message:assistant".to_owned()),
+                    raw: None,
+                },
+            ],
+            approval_history_path_hash: Some("hash1".to_owned()),
+            approval_history: vec![
+                json!({ "id": "a1", "action": "caido_proxy_replay", "allow": true, "scope": "once" })
+                    .as_object()
+                    .unwrap()
+                    .clone(),
+            ],
+            vulnerabilities_json: Some(json!([{"id": "STR-1"}])),
+            ..Default::default()
+        };
+
+        let sess_v1 = decode_strix(&bundle_v1, &ctx.limits).unwrap().session;
+        adapter
+            .write(
+                &sess_v1,
+                &db_path,
+                &AdapterWriteOptions::new(HarnessName::Builtin(BuiltinHarness::Strix)),
+                &ctx,
+            )
+            .unwrap();
+
+        let discovered = adapter.discover(&[dir.path.join("strix")], &ctx).unwrap();
+        assert_eq!(discovered.len(), 1);
+        let read_v1 = adapter.read(&db_path, &ctx).unwrap();
+        assert_eq!(read_v1.session.streams.len(), 2);
+        assert_eq!(read_v1.session.entries.len(), 3);
+
+        let (cnt1, fid1, hash1) = read_strix_fingerprint(&db_path).unwrap();
+        assert_eq!(cnt1, 2);
+        assert_eq!(fid1, Some(NativeRowId::Integer(1)));
+        assert!(hash1.is_some());
+
+        // Simulate Strix in-place destructive compaction rewriting row ID 10 -> fingerprint mutates!
+        let bundle_reset = StrixNativeBundle {
+            run_name: Some("run-1".to_owned()),
+            cwd: Some("/target".to_owned()),
+            coordinator_snapshot: Some(agent_session_schema::StrixCoordinatorSnapshot {
+                parent_of: Some(parent_of),
+                ..Default::default()
+            }),
+            agent_messages: vec![StrixMessageRow {
+                id: 10,
+                agent_id: "agent-root".to_owned(),
+                seq: 0,
+                role: "system".to_owned(),
+                content: json!("<conversation-checkpoint>Compacted</conversation-checkpoint>"),
+                timestamp: Some("2026-12-10T10:10:00Z".to_owned()),
+                native_type: Some("conversation_checkpoint".to_owned()),
+                raw: None,
+            }],
+            ..Default::default()
+        };
+        let sess_reset = decode_strix(&bundle_reset, &ctx.limits).unwrap().session;
+        adapter
+            .write(
+                &sess_reset,
+                &db_path,
+                &AdapterWriteOptions::new(HarnessName::Builtin(BuiltinHarness::Strix)),
+                &ctx,
+            )
+            .unwrap();
+
+        let (cnt2, fid2, hash2) = read_strix_fingerprint(&db_path).unwrap();
+        assert_eq!(cnt2, 1);
+        assert_eq!(fid2, Some(NativeRowId::Integer(10)));
+        assert_ne!(hash2, hash1);
+
+        // Verify rollback restores original v1 pre-compaction SQLite DB!
+        let backups = ctx.lock_backup.list_backups(None).unwrap();
+        assert!(!backups.is_empty());
+        let latest_bid = &backups.last().unwrap().backup_id;
+        ctx.lock_backup.rollback_backup(latest_bid, true).unwrap();
+        let (cnt_restored, fid_restored, hash_restored) = read_strix_fingerprint(&db_path).unwrap();
+        assert_eq!(cnt_restored, cnt1);
+        assert_eq!(fid_restored, fid1);
+        assert_eq!(hash_restored, hash1);
     }
 }

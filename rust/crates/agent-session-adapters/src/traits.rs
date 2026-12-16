@@ -4,12 +4,12 @@
 use agent_session_codecs::CodecDecodeOutput;
 use agent_session_core::LowerOptions;
 use agent_session_schema::{
-    AgentSession, Error, ExtensionRegistry, FidelityReport, HarnessName, ResourceLimits,
+    AgentSession, Error, ErrorKind, ExtensionRegistry, FidelityReport, HarnessName, ResourceLimits,
 };
 use agent_session_store::{
     BackupRequest, BackupRetentionPolicy, BackupTargetSpec, ClockPort, IdentityPort,
     LockBackupPort, LockGuard, OsIdentityPort, OsLockBackupPort, OsStoragePort, StoragePort,
-    SystemClockPort, is_archived_session_filename, sha256_bytes_hex,
+    SystemClockPort, is_archived_session_filename, sha256_bytes_hex, with_write_transaction,
 };
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
@@ -189,6 +189,10 @@ impl AdapterRegistry {
         reg.register(Arc::new(crate::codex::CodexAdapter));
         reg.register(Arc::new(crate::claude_code::ClaudeCodeAdapter));
         reg.register(Arc::new(crate::pi::PiAdapter));
+        reg.register(Arc::new(crate::agy::AgyAdapter));
+        reg.register(Arc::new(crate::t3code::T3CodeAdapter));
+        reg.register(Arc::new(crate::strix::StrixAdapter));
+        reg.register(Arc::new(crate::kilo::KiloAdapter));
         reg
     }
 
@@ -335,6 +339,122 @@ pub fn commit_atomic_files(
     if let Some(bid) = &backup_id {
         let mut post_hashes = BTreeMap::new();
         for (path, bytes) in files {
+            post_hashes.insert(path.clone(), sha256_bytes_hex(bytes));
+        }
+        ctx.lock_backup.mark_committed(bid, &post_hashes)?;
+        if opts.prune_backups {
+            let _ = ctx
+                .lock_backup
+                .prune_backups(&ctx.retention_policy, ctx.clock.now_unix_secs())?;
+        }
+    }
+
+    drop(guards);
+    Ok(AdapterWriteOutcome {
+        target_paths,
+        backup_id,
+        fidelity_report: report,
+        dry_run: false,
+    })
+}
+
+/// Executes a WAL-safe `BEGIN IMMEDIATE` SQLite transaction alongside atomic sidecar file writes,
+/// enforcing dirty-journal crash recovery, exclusive advisory locks, pre-mutation backups, and
+/// deterministic rollback on either DB or sidecar write failure.
+#[allow(clippy::too_many_arguments)]
+pub fn commit_sqlite_and_sidecars<F>(
+    session_id: &str,
+    harness: &HarnessName,
+    watermark_seq: Option<u64>,
+    db_path: &Path,
+    sidecars: &[(PathBuf, Vec<u8>)],
+    opts: &AdapterWriteOptions,
+    report: FidelityReport,
+    ctx: &AdapterContext,
+    tx_fn: F,
+) -> Result<AdapterWriteOutcome, Error>
+where
+    F: FnOnce(&rusqlite::Transaction<'_>) -> Result<(), Error>,
+{
+    let mut target_paths = Vec::with_capacity(1 + sidecars.len());
+    target_paths.push(db_path.to_path_buf());
+    for (p, _) in sidecars {
+        target_paths.push(p.clone());
+    }
+    ctx.lock_backup.check_dirty_journals(&target_paths)?;
+
+    let unique_sorted_paths: BTreeSet<PathBuf> = target_paths.iter().cloned().collect();
+    let mut guards: Vec<Box<dyn LockGuard>> = Vec::with_capacity(unique_sorted_paths.len());
+    for path in &unique_sorted_paths {
+        guards.push(
+            ctx.lock_backup
+                .acquire_lock(session_id, path, opts.lock_wait)?,
+        );
+    }
+
+    if opts.dry_run {
+        drop(guards);
+        return Ok(AdapterWriteOutcome {
+            target_paths,
+            backup_id: None,
+            fidelity_report: report,
+            dry_run: true,
+        });
+    }
+
+    let backup_id = if opts.create_backup {
+        let specs: Vec<BackupTargetSpec> = unique_sorted_paths
+            .iter()
+            .map(|p| BackupTargetSpec {
+                harness: harness.as_str().to_owned(),
+                original_path: p.clone(),
+            })
+            .collect();
+        let rec = ctx.lock_backup.create_backup(BackupRequest::new(
+            session_id,
+            watermark_seq,
+            specs,
+            false,
+        ))?;
+        Some(rec.backup_id)
+    } else {
+        None
+    };
+
+    if let Some(parent) = db_path.parent() {
+        ctx.storage.create_dir_all(parent)?;
+    }
+
+    let busy_wait = opts.lock_wait.max(Duration::from_millis(250));
+    if let Err(err) = with_write_transaction(db_path, busy_wait, tx_fn) {
+        if let Some(bid) = &backup_id {
+            let _ = ctx.lock_backup.mark_failed(bid);
+            let _ = ctx.lock_backup.rollback_backup(bid, true);
+        }
+        return Err(err);
+    }
+
+    for (path, bytes) in sidecars {
+        if let Err(err) = ctx.storage.write_atomic(path, bytes) {
+            if let Some(bid) = &backup_id {
+                let _ = ctx.lock_backup.mark_failed(bid);
+                let _ = ctx.lock_backup.rollback_backup(bid, true);
+            }
+            return Err(err);
+        }
+    }
+
+    if let Some(bid) = &backup_id {
+        let mut post_hashes = BTreeMap::new();
+        let db_bytes = fs::read(db_path).map_err(|err| {
+            Error::new(
+                ErrorKind::IoError,
+                "SQLITE_POSTHASH_READ_FAILED",
+                format!("failed hashing committed DB '{}': {err}", db_path.display()),
+            )
+        })?;
+        post_hashes.insert(db_path.to_path_buf(), sha256_bytes_hex(&db_bytes));
+        for (path, bytes) in sidecars {
             post_hashes.insert(path.clone(), sha256_bytes_hex(bytes));
         }
         ctx.lock_backup.mark_committed(bid, &post_hashes)?;
