@@ -118,7 +118,7 @@ jobs:
           cargo clippy --all-targets --all-features -- -D warnings
           cargo test --workspace --all-features
           cargo test --doc --workspace
-          cargo check --target wasm32-unknown-unknown -p agent-session-schema -p agent-session-core -p agent-session-mapper -p agent-session-codecs
+          cargo check --target wasm32-unknown-unknown -p agent-session-schema -p agent-session-core -p agent-session-mapper -p agent-session-codecs -p agent-session-wasm
 
   cargo-deny:
     name: cargo-deny
