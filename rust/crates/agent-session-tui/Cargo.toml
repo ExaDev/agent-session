@@ -1,0 +1,19 @@
+[package]
+name = "agent-session-tui"
+description = "Interactive four-view Ratatui terminal interface built strictly over the public agent-session Rust facade."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+agent-session = { workspace = true, features = ["native", "watch"] }
+crossterm = { workspace = true }
+ratatui = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
