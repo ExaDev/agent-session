@@ -27,30 +27,33 @@ Modern AI coding and security agent harnesses store session state in incompatibl
 ```mermaid
 flowchart LR
     Harnesses["7 Native Agent Harnesses (Codex / Claude Code / AGY / Pi / T3 Code / Strix / Kilo)"]
-    StoreAdapters["Host Storage Adapters, Ports, and Locks"]
-    Core["Agent Session Sans-I/O Portable Core"]
+    StoreAdapters["Agent Session Native Host Library (Profile B: Adapters, Locks, Sync, Read-Only MCP)"]
+    Core["Agent Session Sans-I/O Portable Core (Profile A)"]
     ExternalCallers["Programmatic Library Callers (Orchestrators / CI / IDEs / Custom Tools)"]
     Trilean["ExaDev/trilean (3-Valued Predicate Evaluator)"]
     Crossmap["ExaDev/crossmap (Reversible Crosswalk Codec)"]
     Hookloom["Mearman/hookloom (Lifecycle Hook Dispatcher)"]
     Perms["ExaDev/agent-permissions (Permission Policy and Replay)"]
-    Comms["ExaDev/agent-comms (Cross-Harness Peer Mesh)"]
+    Comms["ExaDev/agent-comms (Cross-Harness Peer Mesh and Host Plugins)"]
     Shim["ExaDev/agent-shim (Multi-Identity Launcher and Isolation)"]
     SchemaStore["SchemaStore Catalog (Public Editor Discovery)"]
 
     Harnesses <-->|"Native Files / Relational DBs / Wire Buffers"| StoreAdapters
     StoreAdapters <-->|"Decoded Records and Delta Cursors"| Core
-    ExternalCallers <-->|"Portable Sans-I/O Library Calls"| Core
-    ExternalCallers <-->|"Native Host Library Calls and Injectable Ports"| StoreAdapters
+    ExternalCallers <-->|"Portable Sans-I/O Library Calls (Profile A)"| Core
+    ExternalCallers <-->|"Native Host Library Calls and Injectable Ports (Profile B)"| StoreAdapters
     Trilean -->|"Predicate Evaluation and Schema Definitions"| Crossmap
     Crossmap -->|"Declarative Bidirectional Field Mappings"| Core
     Trilean -->|"Search, Redaction, and Sync Gate Predicates"| Core
     Shim -->|"Identity Roots, Farm Symlinks, Profile Boundaries"| StoreAdapters
+    Shim <-->|"Native Transcript Reading"| StoreAdapters
     Shim -->|"Embedded Pure Transcript Query"| Core
-    Hookloom -->|"Idle/Turn Triggers and State Persistence"| Core
-    Core -->|"In-Process Transcript and Session Identity Queries"| Hookloom
-    Perms -->|"Policy Replay and Canonical Tool Taxonomy"| Core
-    Comms <-->|"Inter-Agent Envelopes and Session Handoff Pointers"| Core
+    Hookloom <-->|"Transcript Query and sync_hook_event"| StoreAdapters
+    Hookloom -->|"Idle/Turn Triggers and x-hookloom Rules"| Core
+    Perms <-->|"Cross-Harness Policy Replay"| StoreAdapters
+    Perms -->|"Portable Evaluation and Canonical Tool Taxonomy"| Core
+    Comms <-->|"Native Host Library and Read-Only MCP Router"| StoreAdapters
+    Comms <-->|"x-agent-comms, Handoff Pointers, Secret Rules"| Core
     Core -->|"Canonical Schemas"| SchemaStore
     Crossmap -->|"Crosswalk Schema"| SchemaStore
     Hookloom -->|"Registry Schema"| SchemaStore
@@ -128,7 +131,8 @@ Instead of maintaining a brittle "import vs. export" dichotomy, Agent Session tr
 stateDiagram-v2
     [*] --> Idle: "Canonical IR initialized or opened"
     Idle --> AcquiringLocks: "Sync triggered (turn boundary, hook, or watcher)"
-    AcquiringLocks --> DetectingReset: "Peer locks acquired cleanly"
+    AcquiringLocks --> DetectingReset: "Peer locks acquired and no dirty journal pending"
+    AcquiringLocks --> Idle: "Unfinalized snapshotted journal found (IntegrityMismatchError)"
     AcquiringLocks --> Deferred: "Active writer lock or write-in-progress detected"
     Deferred --> Idle: "Backoff / retry scheduled"
 
@@ -137,19 +141,21 @@ stateDiagram-v2
     DetectingReset --> TailingPeer: "Monotonic prefix intact"
 
     TailingPeer --> PlanningDelta: "Read new peer records after cursor (byte_offset / seq)"
-    PlanningDelta --> EchoFiltered: "Filter out records created by prior IR projection"
+    PlanningDelta --> EchoFiltered: "Exclude entries recorded in Projection Ledger or matching origin index"
     EchoFiltered --> MergingCanonical: "Merge foreign turns + update ExtensionDeclarations"
     MergingCanonical --> PropagatingTargets: "Compute lowered deltas per peer where entry.origin.harness != target"
+    PropagatingTargets --> AdvancingCursors: "No target mutations required (idempotent cursor advance)"
     PropagatingTargets --> PreMutationBackup: "Targets have pending appends/updates"
     PreMutationBackup --> CommittingPeers: "Snapshots captured cleanly"
+    PreMutationBackup --> Idle: "Backup capture failed (no targets mutated; locks released)"
     CommittingPeers --> AdvancingCursors: "Atomic writes / DB transactions committed"
-    AdvancingCursors --> Idle: "SyncCursor watermarks and updated_at persisted"
-    PreMutationBackup --> RolledBack: "Commit failure on any target"
-    RolledBack --> Idle: "Native files restored from journal"
+    CommittingPeers --> RolledBack: "Commit failure on any target"
+    AdvancingCursors --> Idle: "SyncCursor watermarks and ledger persisted; locks released"
+    RolledBack --> Idle: "Native files restored from journal; locks released"
 ```
 
 Key synchronization invariants:
-- **Echo-Free Ownership:** Every canonical entry carries `origin.harness` and `origin.native_id`. A sync pass NEVER writes entries back to a target harness whose `entry.origin.harness == target` (or whose native fingerprint already exists in `SyncCursor` / origin index), preventing infinite echo loops across $A \leftrightarrow B \leftrightarrow C$ meshes.
+- **Echo-Free Ownership & Bidirectional Projection Ledger:** Every canonical entry carries `origin.harness` and `origin.native_id`. A sync pass NEVER writes entries back to a target harness whose `entry.origin.harness == target`. Because some targets mint new native IDs upon insertion (e.g. Claude Code entry identifiers), writing a lowered delta records an entry in the **Bidirectional Projection Ledger** (`(canonical_entry_id <-> (target_harness, projected_native_id, projected_content_hash))`) alongside `SyncCursor` / origin fingerprints; subsequent tailing ignores records matched in the ledger, preventing infinite echo loops across $A \leftrightarrow B \leftrightarrow C$ meshes.
 - **Compaction Epoch Preservation:** For harnesses exhibiting destructive in-place compaction (`strix`), the sync cursor snapshots `(native_row_count, native_first_row_id, native_first_row_hash)`. Any non-monotonic shrink or root-row hash divergence increments `compaction_epoch` and appends a `compaction` (`trigger: "destructive_rewrite"`) record to the canonical log **without deleting pre-compaction canonical history**.
 - **Conflict & Divergence Handling:** If two peer harnesses advance concurrently since their shared `last_canonical_entry_id`, their new subtrees either attach as distinct `fork_branch` streams preserving both histories deterministically (ordered by `(timestamp, origin.harness, id)`) or fail loudly under strict linear conflict policy if auto-branching is disabled.
 - **Provider-Binding Deduplication:** Orchestrator meta-harnesses (`t3code`) bind native provider sessions via `ProviderBinding.provider_thread_id`. Discovery links correlated native `codex` / `claude-code` artifacts to the canonical orchestrator stream as subordinate provider channels rather than emitting duplicate turn entries.
@@ -259,13 +265,12 @@ All interactive and headless surfaces (`CLI`, `TUI`, `MCP`), sibling ecosystem r
 
 #### Mandatory Programmatic Library Invariants
 
-1. **Structured Typed Error Taxonomy (Zero Process Termination):** Programmatic APIs MUST NEVER exit, abort, or terminate the host process on invalid input, I/O contention, or policy refusal. All failures return discriminated error values carrying `(code, message, json_pointer_path?, recoverable)`:
-   - `ValidationError` $\leftrightarrow$ Exit `2` (schema/two-pass/`$dynamicRef`/namespace failure)
+1. **Structured Typed Error Taxonomy (Zero Process Termination):** Programmatic APIs MUST NEVER exit, abort, or terminate the host process on invalid input, I/O contention, or policy refusal. All failures return discriminated error values carrying `(code, message, json_pointer_path?, recoverable)` mapped unambiguously to CLI exit codes:
+   - `ValidationError`, `CodecError` $\leftrightarrow$ Exit `2` (schema/two-pass/`$dynamicRef`/namespace failure or malformed wire/input syntax)
    - `IoError` $\leftrightarrow$ Exit `1` (native file/DB read-write failure outside soft `IncompleteTail`)
-   - `LockContentionDeferred` $\leftrightarrow$ `Deferred` status (active harness writer lock; safe to retry)
-   - `ConflictError`, `RequiredExtensionRefusal`, `IntegrityMismatchError` $\leftrightarrow$ Exit `3` (concurrent linear divergence, unresolvable `required: true` extension, offline digest pin mismatch, or `TunnelEnvelope` checksum error)
+   - `LockContentionDeferred` $\leftrightarrow$ `Deferred` status (`--watch` / `--hook-event`) or Exit `1` if a synchronous invocation exhausts its lock-retry budget
+   - `ConflictError`, `RequiredExtensionRefusal`, `IntegrityMismatchError`, `ResourceLimitExceeded` $\leftrightarrow$ Exit `3` (concurrent linear divergence, unresolvable `required: true` extension, dirty journal/digest/`TunnelEnvelope` integrity mismatch, or resource/decompression policy cap refusal)
    - `StrictLosslessRefusal` $\leftrightarrow$ Exit `4` (`lossless == false` under strict lossless policy)
-   - `ResourceLimitExceeded` / `CodecError` $\leftrightarrow$ bounded nesting/array/archive exhaustion or malformed wire encoding
 2. **Resource & Decompression Bounds:** Parsers and compressed-archive codecs enforce configurable caps (`max_nesting_depth = 500`, `max_array_length = 65_536`, `max_frame_bytes`, and `max_decompressed_bytes`) preventing hostile JSON recursion or compressed-stream memory exhaustion inside embedded hosts.
 3. **Incremental Streaming:** Stream frame decoders (`parse_stream_frame` / incremental stream readers) operate line-by-line in bounded memory and surface unterminated EOF lines cleanly as soft `IncompleteTail` watermarks rather than buffering multi-gigabyte logs.
 4. **Zero Process-Global State, Thread Safety, Signal Safety & Cancellation:** Profile A engines and extension registries are immutable after construction and safe for concurrent multi-threaded reads; Profile B engines isolate all configuration, injected host ports, and caches per caller instance with zero process-global mutable singletons while coordinating concurrent target mutations via per-path advisory locks. When embedded in-process inside foreign host runtimes (such as `Pi` / `OpenCode` plugin loaders or lifecycle hook dispatchers), library modules MUST NEVER install process-terminating global signal handlers, mutate process-wide environment state, or unwind uncontrolled crashes across the host boundary. Long-running sync/watch/conversion entrypoints accept cooperative cancellation signals and explicit execution deadline budgets (honoring 1.5s/3s hook shutdown caps).
@@ -273,7 +278,7 @@ All interactive and headless surfaces (`CLI`, `TUI`, `MCP`), sibling ecosystem r
 
 ### 6.2 Command-Line Interface (CLI) Contract
 
-The CLI binary acts as a thin, non-interactive shell delegating directly to the Section 6.1 Native Host Library. Every command supports deterministic machine-readable structured output alongside human summaries and strictly typed exit codes (`0` success, `1` runtime/I/O error, `2` validation/schema error, `3` policy/conflict/required-extension refusal, `4` degradation-under-strict-lossless refusal).
+The CLI binary acts as a thin, non-interactive shell delegating directly to the Section 6.1 Native Host Library. Every command supports deterministic machine-readable structured output alongside human summaries and strictly typed exit codes (`0` success, `1` runtime/I/O/lock-timeout error, `2` validation/schema/codec error, `3` policy/conflict/required-extension/integrity/limit refusal, `4` degradation-under-strict-lossless refusal).
 
 | Verb | Operational Semantics & Required Guarantees |
 | :--- | :--- |
@@ -323,6 +328,8 @@ The MCP server exposes cross-harness session memory as **read-only resources and
 
 - Before modifying any native session file, relational database, or sidecar directory, the storage layer captures an immutable backup bundle under `<state_root>/backups/<backup_id>/` containing raw file copies/DB snapshots, SHA-256 checksums, target metadata paths, and the canonical entry watermark prior to mutation.
 - A transactional **Rollback Journal** tracks every step (`pending` $\to$ `snapshotted` $\to$ `committed` / `failed` $\to$ `rolled_back`). Multi-target sync failures trigger automatic rollback of earlier targets in the same batch; manual `rollback <backup_id>` deterministically restores checksum-verified bytes back into place (refusing to overwrite silently if files changed externally afterward unless `--force` is specified).
+- **Dirty-Journal Crash-Recovery Gate:** Before starting any new mutation batch, the storage layer scans `<state_root>/backups/` for any unfinalized `snapshotted` journal left behind by an abnormally terminated process; if one is detected, overlapping mutations MUST refuse immediately with `IntegrityMismatchError` until recovered via `rollback` or explicit operator reconciliation.
+- **Bounded Backup Retention & Pruning:** Configurable retention bounds (`max_backups_per_session`, `max_backup_age`, `max_backup_bytes`) deterministically prune finalized (`committed` / `rolled_back`) automatic sync backups while NEVER auto-pruning unfinalized `snapshotted` journals or explicitly tagged manual backups.
 
 ### 7.3 Privacy & Secret Redaction Pipeline
 
@@ -356,7 +363,7 @@ To eliminate custom-domain fragility and version drift across all participating 
    - New standalone formats register alphabetically in `src/api/json/catalog.json` strictly with unambiguous, non-generic `fileMatch` patterns: `*.agent-session.json`, `*.agent-session-ext.json`, `*.crosswalk.json` / `*.crossmap.json`, `**/hookloom/registry.json`, and `**/.agent-shim.json` / `**/.agent-shim.local.json` / `**/.claude-use.json` / `**/.claude-use.local.json`.
    - Line-delimited streaming files (`*.agent-session.jsonl`) are documented cleanly in the upstream specification and excluded from single-JSON-object catalog globs unless supported explicitly by editor tooling.
    - Upstream schema URL standardization PRs MUST land on each repository's default branch **before** the corresponding `SchemaStore` catalog PR so live schema URL retrieval and coverage checks pass cleanly.
-4. **Chained Cross-Origin `$ref` & Draft 2020-12 Compatibility Strategy:** Where an IDE catalog validator struggles with cross-origin `$ref` links (such as `crossmap` referencing `trilean`'s `#/$defs/PredicateNode`, or `agent-session` referencing Draft 2020-12 `$dynamicAnchor` hooks), each repository verifies compatibility against SchemaStore's validator suite first and, if required by catalog tooling, publishes a self-contained dereferenced catalog snapshot derived deterministically from the single-source schema definition.
+4. **Chained Cross-Origin, Cross-File `$ref` & Multi-Draft Compatibility Strategy:** Where an IDE catalog validator struggles with cross-origin `$ref` links (such as `crossmap` referencing `trilean`'s `#/$defs/PredicateNode`), cross-file `$ref` composition (`agent-session-extension.schema.json` referencing `agent-session.schema.json#/$defs/HarnessExtensionManifest`), or Draft 2020-12 `$dynamicAnchor` hooks, each repository verifies compatibility against SchemaStore's validator suite first and, if required by catalog tooling, publishes a self-contained dereferenced catalog snapshot derived deterministically from the single-source schema definition. Existing single-file draft contracts (such as `ExaDev/agent-permissions`'s Draft-07 schema compatibility) remain preserved during catalog migration.
 
 ---
 
@@ -379,7 +386,7 @@ To eliminate custom-domain fragility and version drift across all participating 
 
 ## 10. Refinement & Convergence Appendix
 
-This architecture underwent eleven structured critique-and-refinement cycles until automated checks and adversarial review produced zero remaining findings:
+This architecture underwent fourteen structured critique-and-refinement cycles until automated checks and adversarial review produced zero remaining findings:
 
 | Pass | Scope & Focus | Key Defects Uncovered & Resolved | Verification Outcome |
 | :--- | :--- | :--- | :--- |
@@ -393,4 +400,7 @@ This architecture underwent eleven structured critique-and-refinement cycles unt
 | **Pass 8** | Adversarial zero-findings gate (library release) | Verified 1-to-1 symbol parity across both documents (all 9 error kinds, 7 `SyncEvent` variants, 4 resource caps, 4 injectable host ports, and `diagnose_environment`), heading continuity (`6.1`–`6.4`), Check 1 agnosticism lint, Mermaid validity, relative links, and zero runtime code files. | Converged library baseline: 0 findings remaining. |
 | **Pass 9** | Ecosystem boundary, host-lifecycle safety & `ADR-10` | Updated Section 2, Section 4, Section 6.1 (Invariant 4), and `ADR-10` for multi-repository native library consolidation, generated isomorphic portable/host SDKs, direct in-process host-plugin entrypoints, isolated browser console presentation assets, and strict host-lifecycle signal/abort/unwind containment. | Expanded Check 1 agnosticism lint & Check 4 parity checks passed. |
 | **Pass 10** | Watch-loop clarity & cross-document tightening | Clarified `Profile B` filesystem watch-loop cancellation in Section 4 so host-embedded libraries never imply process-global OS signal handlers conflicting with Section 6.1 Invariant 4; verified Section 2 and Section 8 parity against primary schemas. | Automated vague-word, KaTeX parity & Check 1–4 scans passed cleanly. |
-| **Pass 11** | Adversarial zero-findings gate (pure-ecosystem & isomorphic release) | Re-ran expanded implementation-agnosticism lint, relative link resolution, KaTeX dollar parity, Mermaid validation, zero vague-verb checks, zero-runtime-code audit, and 1-to-1 parity with `docs/IMPLEMENTATION_PLAN.md`. | **Converged: 0 findings remaining.** |
+| **Pass 11** | Adversarial zero-findings gate (pure-ecosystem & isomorphic release) | Re-ran expanded implementation-agnosticism lint, relative link resolution, KaTeX dollar parity, Mermaid validation, zero vague-verb checks, zero-runtime-code audit, and 1-to-1 parity with `docs/IMPLEMENTATION_PLAN.md`. | Converged pure-ecosystem baseline: 0 findings remaining. |
+| **Pass 12** | System context diagram, sync state machine & Projection Ledger | Updated Section 2 Mermaid diagram to reflect direct Native Host Library (`Profile B`) linkages matching the Boundary Matrix; fixed Section 3.4 transition defects (moved rollback from `PreMutationBackup` to `CommittingPeers`, added backup-failure return to `Idle`, added no-op `AdvancingCursors` bypass, added dirty-journal guard and lock-release transitions), and specified the **Bidirectional Projection Ledger** for deterministic echo suppression when targets mint fresh native identifiers. | Diagram-to-matrix parity, state-machine completeness & Check 1–3 passed. |
+| **Pass 13** | Error exit mapping, dirty-journal recovery, retention & `$ref` compat | Mapped all 9 discriminated error kinds (including `CodecError`, `ResourceLimitExceeded`, `IntegrityMismatchError`, and retry-budget-exhausted `LockContentionDeferred`) unambiguously to CLI exit codes `1`–`4` across Sections 6.1–6.2; added Section 7.2 **Dirty-Journal Crash-Recovery Gate** and bounded retention limits (`max_backups_per_session`, `max_backup_age`, `max_backup_bytes`); expanded Section 8.4 for cross-file extension schema references and Draft-07 compatibility preservation. | Expanded Check 1 & 1-to-1 contract parity checks passed cleanly. |
+| **Pass 14** | Adversarial zero-findings gate (primary-source & state-machine release) | Re-ran expanded implementation-agnosticism lint, Mermaid validation, KaTeX dollar parity, vague-word lint, relative link resolution, 1-to-1 operation parity against `docs/IMPLEMENTATION_PLAN.md`, and zero-runtime-code verification. | **Converged: 0 findings remaining.** |
