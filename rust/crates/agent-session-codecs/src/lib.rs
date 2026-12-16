@@ -752,4 +752,149 @@ mod tests {
             panic!("expected ClaudeCode payload back from Kilo tunnel");
         }
     }
+
+    #[test]
+    fn cross_harness_tool_call_and_error_round_trip() {
+        let limits = ResourceLimits::default();
+        let registry = ExtensionRegistry::new();
+
+        let session: agent_session_schema::AgentSession = serde_json::from_value(json!({
+            "spec_version": agent_session_schema::SPEC_VERSION,
+            "session": {
+                "id": "as-cross-tool-test",
+                "created_at": "2026-10-10T10:00:00Z",
+                "updated_at": "2026-10-10T10:01:00Z",
+                "workspace": {
+                    "cwd": "/workspace/app",
+                    "git": { "branch": "main" }
+                },
+                "origin": {
+                    "harness": "claude-code",
+                    "native_session_id": "cc-cross-1"
+                }
+            },
+            "streams": [
+                { "id": "main", "kind": "main", "depth": 0, "status": "idle" }
+            ],
+            "entries": [
+                {
+                    "id": "e1",
+                    "stream_id": "main",
+                    "seq": 0,
+                    "kind": "user_message",
+                    "timestamp": "2026-10-10T10:00:00Z",
+                    "content": [{ "type": "text", "text": "Write secret" }],
+                    "origin": { "harness": "claude-code", "native_id": "n0" }
+                },
+                {
+                    "id": "e2",
+                    "stream_id": "main",
+                    "seq": 1,
+                    "parent_id": "e1",
+                    "kind": "assistant_message",
+                    "timestamp": "2026-10-10T10:00:10Z",
+                    "content": [
+                        {
+                            "type": "tool_call",
+                            "call_id": "c_write",
+                            "name": "Write",
+                            "canonical_tool": "write_file",
+                            "arguments": { "file_path": "./secrets/token.txt" }
+                        }
+                    ],
+                    "origin": { "harness": "claude-code", "native_id": "n1" }
+                },
+                {
+                    "id": "e3",
+                    "stream_id": "main",
+                    "seq": 2,
+                    "parent_id": "e2",
+                    "kind": "tool_execution",
+                    "timestamp": "2026-10-10T10:00:15Z",
+                    "call_id": "c_write",
+                    "tool_name": "Write",
+                    "canonical_tool": "write_file",
+                    "status": "rejected",
+                    "is_error": true,
+                    "content": [
+                        { "type": "text", "text": "Permission to use Write has been denied by policy." }
+                    ],
+                    "origin": { "harness": "claude-code", "native_id": "n2" }
+                }
+            ]
+        }))
+        .unwrap();
+
+        for target in [
+            BuiltinHarness::Agy,
+            BuiltinHarness::T3Code,
+            BuiltinHarness::Strix,
+            BuiltinHarness::Kilo,
+        ] {
+            let mut opts = LowerOptions::new(HarnessName::Builtin(target));
+            opts.tunnel_policy = TunnelPolicy::Disabled;
+            let encoded = encode_native(&session, target, &opts, &registry, &limits)
+                .unwrap_or_else(|e| panic!("{}: encode failed: {e}", target.as_str()));
+            let decoded = decode_native(&encoded.native, &limits)
+                .unwrap_or_else(|e| panic!("{}: decode failed: {e}", target.as_str()));
+
+            let mut saw_file_path = false;
+            let mut saw_error_denial = false;
+            for entry in &decoded.session.entries {
+                match entry {
+                    SessionEntry::AssistantMessage(a) => {
+                        for block in &a.content {
+                            if let agent_session_schema::ContentBlock::ToolCall(tc) = block
+                                && tc
+                                    .arguments
+                                    .as_ref()
+                                    .and_then(|m| m.get("file_path"))
+                                    .and_then(serde_json::Value::as_str)
+                                    == Some("./secrets/token.txt")
+                            {
+                                saw_file_path = true;
+                            }
+                            if let agent_session_schema::ContentBlock::ToolResult(tr) = block
+                                && tr.is_error == Some(true)
+                            {
+                                saw_error_denial = true;
+                            }
+                        }
+                    }
+                    SessionEntry::ToolExecution(te) => {
+                        if te
+                            .arguments
+                            .as_ref()
+                            .and_then(|m| m.get("file_path"))
+                            .and_then(serde_json::Value::as_str)
+                            == Some("./secrets/token.txt")
+                        {
+                            saw_file_path = true;
+                        }
+                        if te.is_error == Some(true)
+                            || matches!(
+                                te.status,
+                                agent_session_schema::ToolExecutionStatus::Error
+                                    | agent_session_schema::ToolExecutionStatus::Rejected
+                            )
+                        {
+                            saw_error_denial = true;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            assert!(
+                saw_file_path,
+                "{}: lost file_path argument",
+                target.as_str()
+            );
+            assert!(
+                saw_error_denial,
+                "{}: lost tool error/denial status",
+                target.as_str()
+            );
+        }
+    }
 }

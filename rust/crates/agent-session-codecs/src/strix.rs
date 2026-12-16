@@ -829,16 +829,65 @@ pub fn encode_strix(
                     })
                     .collect::<Vec<_>>()
                     .join("\n");
-                agent_messages.push(StrixMessageRow {
-                    id: row_id,
-                    agent_id,
-                    seq: base.seq,
-                    role: "assistant".to_owned(),
-                    content: Value::String(txt),
-                    timestamp: Some(base.timestamp.clone()),
-                    native_type: Some("message:assistant".to_owned()),
-                    raw: None,
-                });
+                let tool_calls: Vec<&ToolCallBlock> = a
+                    .content
+                    .iter()
+                    .filter_map(|b| match b {
+                        ContentBlock::ToolCall(tc) => Some(tc),
+                        _ => None,
+                    })
+                    .collect();
+                let mut used_primary = false;
+                if !txt.is_empty() || tool_calls.is_empty() {
+                    agent_messages.push(StrixMessageRow {
+                        id: row_id,
+                        agent_id: agent_id.clone(),
+                        seq: base.seq,
+                        role: "assistant".to_owned(),
+                        content: Value::String(txt),
+                        timestamp: Some(base.timestamp.clone()),
+                        native_type: Some("message:assistant".to_owned()),
+                        raw: None,
+                    });
+                    used_primary = true;
+                }
+                for tc in tool_calls {
+                    let tc_id = if used_primary {
+                        let id = seq_counter;
+                        seq_counter += 1;
+                        id
+                    } else {
+                        used_primary = true;
+                        row_id
+                    };
+                    let native_name = tc
+                        .canonical_tool
+                        .as_ref()
+                        .and_then(|c| canonical_tool_to_native(&strix_harness, c, None))
+                        .unwrap_or_else(|| tc.name.clone());
+                    let mut raw_map = Map::new();
+                    raw_map.insert("tool_name".to_owned(), Value::String(native_name));
+                    if let Some(cid) = &tc.call_id {
+                        raw_map.insert("call_id".to_owned(), Value::String(cid.clone()));
+                    }
+                    if let Some(args) = &tc.arguments {
+                        raw_map.insert("arguments".to_owned(), Value::Object(args.clone()));
+                    }
+                    agent_messages.push(StrixMessageRow {
+                        id: tc_id,
+                        agent_id: agent_id.clone(),
+                        seq: base.seq,
+                        role: "assistant".to_owned(),
+                        content: tc
+                            .arguments
+                            .clone()
+                            .map(Value::Object)
+                            .unwrap_or(Value::Null),
+                        timestamp: Some(base.timestamp.clone()),
+                        native_type: Some("function_call".to_owned()),
+                        raw: Some(raw_map),
+                    });
+                }
             }
             SessionEntry::ToolExecution(te) => {
                 let native_name = te
@@ -859,6 +908,13 @@ pub fn encode_strix(
                             .join("\n")
                     })
                     .unwrap_or_default();
+                let is_err = te.is_error.or_else(|| {
+                    matches!(
+                        te.status,
+                        ToolExecutionStatus::Error | ToolExecutionStatus::Rejected
+                    )
+                    .then_some(true)
+                });
                 agent_messages.push(StrixMessageRow {
                     id: row_id,
                     agent_id,
@@ -868,7 +924,7 @@ pub fn encode_strix(
                     timestamp: Some(base.timestamp.clone()),
                     native_type: Some("function_call_output".to_owned()),
                     raw: Some(
-                        json!({ "tool_name": native_name, "call_id": te.call_id, "is_error": te.is_error })
+                        json!({ "tool_name": native_name, "call_id": te.call_id, "is_error": is_err })
                             .as_object()
                             .cloned()
                             .unwrap_or_default(),
