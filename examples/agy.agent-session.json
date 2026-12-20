@@ -1,4 +1,5 @@
 {
+  "$schema": "https://raw.githubusercontent.com/ExaDev/agent-session/main/schema/agent-session.schema.json",
   "spec_version": "1.0.0",
   "session": {
     "id": "as-agy-d1d8a55b-cc27-4dd4-bc62-2f73015960d2",
